@@ -1,0 +1,118 @@
+import { useEditor, useEditorActions } from "@/lib/editor-store";
+import { Trash2, Bold, Italic } from "lucide-react";
+
+const palette = [
+  "#111827",
+  "#ef4444",
+  "#f59e0b",
+  "#fde047",
+  "#22c55e",
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+  "#ffffff",
+];
+
+export function PropertiesBar() {
+  const { tool, color, strokeWidth, fontSize, doc, selectedId } = useEditor();
+  const { setColor, setStroke, setFontSize, update, remove } = useEditorActions();
+  const sel = doc?.annotations.find((a) => a.id === selectedId) || null;
+
+  if (tool === "pages") return null;
+
+  const showStroke = ["draw", "rect", "ellipse"].includes(tool) || sel?.type === "draw" || sel?.type === "rect" || sel?.type === "ellipse";
+  const showFont = tool === "text" || sel?.type === "text";
+
+  return (
+    <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-2.5 py-2 shadow-floating backdrop-blur">
+      <div className="flex items-center gap-1">
+        {palette.map((c) => (
+          <button
+            key={c}
+            onClick={() => {
+              setColor(c);
+              if (sel) update(sel.id, { color: c });
+            }}
+            className={`h-6 w-6 rounded-full border-2 transition ${
+              (sel?.color || color) === c ? "border-foreground scale-110" : "border-white shadow-xs"
+            }`}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+
+      {showStroke && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-xs font-medium text-muted-foreground">Size</span>
+            <input
+              type="range"
+              min={1}
+              max={20}
+              value={(sel as any)?.strokeWidth ?? strokeWidth}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setStroke(v);
+                if (sel) update(sel.id, { strokeWidth: v } as any);
+              }}
+              className="w-24 accent-[hsl(var(--primary))]"
+            />
+            <span className="w-6 text-xs tabular-nums text-muted-foreground">
+              {(sel as any)?.strokeWidth ?? strokeWidth}
+            </span>
+          </div>
+        </>
+      )}
+
+      {showFont && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <input
+              type="number"
+              min={8}
+              max={96}
+              value={(sel as any)?.fontSize ?? fontSize}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setFontSize(v);
+                if (sel) update(sel.id, { fontSize: v } as any);
+              }}
+              className="w-14 rounded-md border border-border bg-background px-2 py-1 text-xs"
+            />
+            <button
+              onClick={() => sel && update(sel.id, { bold: !(sel as any).bold } as any)}
+              className={`grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted ${
+                (sel as any)?.bold ? "bg-accent text-primary" : ""
+              }`}
+            >
+              <Bold className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => sel && update(sel.id, { italic: !(sel as any).italic } as any)}
+              className={`grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted ${
+                (sel as any)?.italic ? "bg-accent text-primary" : ""
+              }`}
+            >
+              <Italic className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </>
+      )}
+
+      {sel && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <button
+            onClick={() => remove(sel.id)}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            title="Delete (⌫)"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
