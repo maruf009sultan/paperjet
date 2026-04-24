@@ -8,35 +8,61 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    /* Cloud Crisp — airy SaaS, Notion/Figma vibe */
+    --background: 210 25% 99%;          /* #fafbfc */
+    --foreground: 222 47% 11%;
+
+    --surface: 0 0% 100%;
+    --surface-elevated: 0 0% 100%;
+    --canvas: 213 24% 96%;              /* page tray bg */
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 217 91% 60%;             /* #3b82f6 */
+    --primary-foreground: 210 40% 99%;
+    --primary-glow: 217 100% 70%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 213 27% 94%;           /* #e8ecf1 */
+    --secondary-foreground: 222 47% 11%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 213 27% 94%;
+    --muted-foreground: 215 16% 55%;    /* ~#94a3b8 */
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 217 91% 96%;
+    --accent-foreground: 217 91% 35%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 99%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --border: 214 25% 91%;
+    --input: 214 25% 91%;
+    --ring: 217 91% 60%;
 
-    --radius: 0.5rem;
+    --radius: 0.875rem;
+
+    /* Gradients */
+    --gradient-hero: radial-gradient(120% 80% at 50% 0%, hsl(217 100% 97%) 0%, hsl(210 25% 99%) 55%, hsl(210 25% 99%) 100%);
+    --gradient-primary: linear-gradient(135deg, hsl(217 91% 60%), hsl(224 96% 66%));
+    --gradient-mesh: radial-gradient(at 20% 10%, hsl(217 100% 92% / 0.6) 0px, transparent 50%),
+                     radial-gradient(at 80% 0%, hsl(199 100% 90% / 0.5) 0px, transparent 50%),
+                     radial-gradient(at 50% 100%, hsl(252 100% 94% / 0.45) 0px, transparent 50%);
+
+    /* Shadows */
+    --shadow-xs: 0 1px 2px hsl(217 30% 20% / 0.04);
+    --shadow-sm: 0 2px 8px -2px hsl(217 30% 20% / 0.06), 0 1px 2px hsl(217 30% 20% / 0.04);
+    --shadow-md: 0 8px 24px -8px hsl(217 30% 20% / 0.10), 0 2px 6px hsl(217 30% 20% / 0.04);
+    --shadow-lg: 0 24px 60px -20px hsl(217 40% 25% / 0.18), 0 6px 14px hsl(217 30% 20% / 0.05);
+    --shadow-glow: 0 10px 40px -10px hsl(var(--primary) / 0.45);
+    --shadow-page: 0 1px 0 hsl(214 25% 88%), 0 12px 40px -16px hsl(217 30% 25% / 0.18);
+
+    /* Motion */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --transition-base: 200ms var(--ease-out-expo);
 
     --sidebar-background: 0 0% 98%;
 
@@ -100,6 +126,47 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Manrope', system-ui, sans-serif;
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Sora', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  .glass {
+    background: hsl(0 0% 100% / 0.72);
+    backdrop-filter: saturate(140%) blur(14px);
+    -webkit-backdrop-filter: saturate(140%) blur(14px);
+    border: 1px solid hsl(214 25% 91% / 0.7);
+  }
+  .surface-card {
+    @apply bg-card border border-border rounded-2xl;
+    box-shadow: var(--shadow-sm);
+  }
+  .text-gradient {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .pdf-page-shadow {
+    box-shadow: var(--shadow-page);
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 999px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
   }
 }
