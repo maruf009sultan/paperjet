@@ -5,6 +5,8 @@ import { Logo } from "./Logo";
 import { loadPdfFromFile } from "@/lib/pdf-io";
 import { useEditorActions } from "@/lib/editor-store";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { TOOLS } from "@/lib/tools-registry";
 
 export function Landing() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,7 +57,7 @@ export function Landing() {
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
         <Logo />
         <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
-          <a href="#tools" className="hover:text-foreground transition-colors">Tools</a>
+          <Link to="/tools" className="hover:text-foreground transition-colors">All tools</Link>
           <a href="#privacy" className="hover:text-foreground transition-colors">Privacy</a>
           <a href="#why" className="hover:text-foreground transition-colors">Why Paperjet</a>
         </nav>
@@ -115,9 +117,12 @@ export function Landing() {
                   ⌘O
                 </span>
               </button>
-              <span className="text-xs text-muted-foreground">
-                or drop one anywhere on this page
-              </span>
+              <Link
+                to="/tools"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-5 py-3 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:bg-accent"
+              >
+                Browse {TOOLS.length} tools →
+              </Link>
             </motion.div>
 
             <motion.div
@@ -227,33 +232,34 @@ export function Landing() {
         <section id="tools" className="mt-24">
           <div className="mb-6 flex items-end justify-between">
             <h2 className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-              Everything you need.{" "}
-              <span className="text-muted-foreground">Nothing you don't.</span>
+              {TOOLS.length} tools.{" "}
+              <span className="text-muted-foreground">Zero uploads.</span>
             </h2>
+            <Link to="/tools" className="text-sm font-medium text-primary hover:underline">
+              See all →
+            </Link>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-            {[
-              { name: "Edit text", desc: "Add & style" },
-              { name: "Annotate", desc: "Highlight, draw" },
-              { name: "Sign", desc: "Draw or type" },
-              { name: "Merge", desc: "Combine PDFs" },
-              { name: "Organize", desc: "Reorder & rotate" },
-              { name: "Export", desc: "One-click save" },
-            ].map((t, i) => (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {TOOLS.slice(0, 8).map((t, i) => (
               <motion.div
-                key={t.name}
+                key={t.slug}
                 initial={{ opacity: 0, y: 14 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.04, duration: 0.5 }}
-                className="surface-card group cursor-pointer p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-elevated"
-                onClick={() => inputRef.current?.click()}
               >
-                <div className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-accent text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                  <span className="font-display text-sm font-bold">{t.name[0]}</span>
-                </div>
-                <div className="text-sm font-semibold">{t.name}</div>
-                <div className="text-xs text-muted-foreground">{t.desc}</div>
+                <Link
+                  to={`/t/${t.slug}`}
+                  className="surface-card group flex h-full items-start gap-3 p-4 transition-all duration-300 hover:-translate-y-0.5"
+                >
+                  <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${t.accent} text-white shadow-sm`}>
+                    <t.icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold">{t.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">{t.short}</div>
+                  </div>
+                </Link>
               </motion.div>
             ))}
           </div>
