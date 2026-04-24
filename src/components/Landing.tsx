@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { FileUp, ShieldCheck, Sparkles, Zap, Lock, Infinity as Inf } from "lucide-react";
 import { Logo } from "./Logo";
@@ -312,21 +312,44 @@ export function Landing() {
 
 function FullPageDropZone({ onFile }: { onFile: (f: File) => void }) {
   const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    let depth = 0;
+    const onEnter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      depth++;
+      setActive(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setActive(false);
+    };
+    const onDrop = () => {
+      depth = 0;
+      setActive(false);
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+
   return (
     <div
       className={`pointer-events-none fixed inset-0 z-50 transition-opacity ${
-        active ? "opacity-100" : "opacity-0"
+        active ? "opacity-100" : "pointer-events-none opacity-0"
       }`}
-      onDragEnter={() => setActive(true)}
     >
       <div
-        className="pointer-events-auto absolute inset-4 rounded-3xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-sm grid place-items-center"
+        className={`absolute inset-4 rounded-3xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-sm grid place-items-center ${
+          active ? "pointer-events-auto" : "pointer-events-none"
+        }`}
         onDragOver={(e) => {
           e.preventDefault();
-          setActive(true);
-        }}
-        onDragLeave={(e) => {
-          if (e.currentTarget === e.target) setActive(false);
         }}
         onDrop={(e) => {
           e.preventDefault();
@@ -340,17 +363,6 @@ function FullPageDropZone({ onFile }: { onFile: (f: File) => void }) {
           <div className="font-display text-2xl font-semibold">Drop to open</div>
         </div>
       </div>
-      <DragWatcher onActive={setActive} />
     </div>
   );
-}
-
-function DragWatcher({ onActive }: { onActive: (v: boolean) => void }) {
-  // listen on window
-  if (typeof window !== "undefined") {
-    window.ondragenter = (e) => {
-      if (e.dataTransfer?.types.includes("Files")) onActive(true);
-    };
-  }
-  return null;
 }
