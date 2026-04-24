@@ -5,6 +5,8 @@ import { Logo } from "./Logo";
 import { loadPdfFromFile } from "@/lib/pdf-io";
 import { useEditorActions } from "@/lib/editor-store";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
+import { TOOLS } from "@/lib/tools-registry";
 
 export function Landing() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,7 +57,7 @@ export function Landing() {
       <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
         <Logo />
         <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
-          <a href="#tools" className="hover:text-foreground transition-colors">Tools</a>
+          <Link to="/tools" className="hover:text-foreground transition-colors">All tools</Link>
           <a href="#privacy" className="hover:text-foreground transition-colors">Privacy</a>
           <a href="#why" className="hover:text-foreground transition-colors">Why Paperjet</a>
         </nav>
@@ -115,9 +117,12 @@ export function Landing() {
                   ⌘O
                 </span>
               </button>
-              <span className="text-xs text-muted-foreground">
-                or drop one anywhere on this page
-              </span>
+              <Link
+                to="/tools"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-5 py-3 text-sm font-semibold text-foreground backdrop-blur transition-colors hover:bg-accent"
+              >
+                Browse {TOOLS.length} tools →
+              </Link>
             </motion.div>
 
             <motion.div
