@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { Dropzone } from "../Dropzone";
 import { ResultBar } from "../ResultBar";
 import { downloadBlob, readBytes, unlockPdf } from "@/lib/pdf-engine";
+import { decryptPdf } from "@/lib/qpdf";
 
 export default function UnlockTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -15,7 +16,15 @@ export default function UnlockTool() {
     if (!file) return;
     setLoading(true);
     try {
-      const out = await unlockPdf(await readBytes(file), pwd);
+      const bytes = await readBytes(file);
+      let out: Uint8Array;
+      try {
+        // Lossless: removes encryption while keeping vector text/images intact.
+        out = await decryptPdf(bytes, pwd);
+      } catch {
+        // Fallback: rasterise via pdf.js if qpdf chokes on the format.
+        out = await unlockPdf(bytes, pwd);
+      }
       setResult({ name: file.name.replace(/\.pdf$/i, "") + "-unlocked.pdf", bytes: out });
       toast.success("Unlocked!");
     } catch (e) { console.error(e); toast.error("Wrong password or unsupported encryption."); }
