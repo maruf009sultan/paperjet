@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   Document, Packer, Paragraph, TextRun, PageBreak, AlignmentType,
-  HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle,
+  HeadingLevel, Table, TableRow, TableCell, WidthType,
 } from "docx";
 import { Dropzone } from "../Dropzone";
 import { ResultBar } from "../ResultBar";
@@ -120,10 +120,7 @@ export default function PdfToWordTool() {
         }
 
         if (pageIdx < layouts.length - 1) {
-          children.push(new Paragraph({
-            children: [new PageBreak()],
-            border: { bottom: { color: "auto", space: 1, value: BorderStyle.NONE, size: 0 } },
-          }));
+          children.push(new Paragraph({ children: [new PageBreak()] }));
         }
       });
 
