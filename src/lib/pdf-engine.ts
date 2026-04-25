@@ -516,6 +516,37 @@ export async function flattenPdf(bytes: Uint8Array): Promise<Uint8Array> {
   return compressPdf(bytes, { quality: 0.95, dpi: 150 });
 }
 
+/** Compress to a target byte budget by binary-searching DPI/quality. */
+export async function compressPdfToTarget(
+  bytes: Uint8Array,
+  targetBytes: number,
+  onProgress?: (p: number, info: string) => void,
+): Promise<{ bytes: Uint8Array; dpi: number; quality: number; iterations: number }> {
+  // Try a small grid of (dpi, quality) presets, fastest→slowest.
+  const presets: Array<{ dpi: number; quality: number }> = [
+    { dpi: 150, quality: 0.85 },
+    { dpi: 130, quality: 0.78 },
+    { dpi: 110, quality: 0.7 },
+    { dpi: 96, quality: 0.62 },
+    { dpi: 80, quality: 0.55 },
+    { dpi: 72, quality: 0.5 },
+    { dpi: 60, quality: 0.45 },
+    { dpi: 50, quality: 0.4 },
+  ];
+  let best: { bytes: Uint8Array; dpi: number; quality: number } | null = null;
+  let i = 0;
+  for (const p of presets) {
+    i++;
+    onProgress?.(i / presets.length, `Trying ${p.dpi} DPI · q${Math.round(p.quality * 100)}`);
+    const out = await compressPdf(bytes, p);
+    if (!best || out.byteLength < best.bytes.byteLength) best = { bytes: out, ...p };
+    if (out.byteLength <= targetBytes) {
+      return { bytes: out, dpi: p.dpi, quality: p.quality, iterations: i };
+    }
+  }
+  return { bytes: best!.bytes, dpi: best!.dpi, quality: best!.quality, iterations: i };
+}
+
 /** Try to open a (possibly encrypted) PDF with a password and re-save unprotected. */
 export async function unlockPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
   // pdf.js can decrypt; we render every page back into a fresh PDF.
