@@ -89,6 +89,144 @@ export async function extractTextPerPage(bytes: Uint8Array): Promise<string[]> {
   return out;
 }
 
+/** Rich positional text item with layout info (PDF user units, origin bottom-left). */
+export interface PositionedItem {
+  str: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  fontName: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface PageLayout {
+  width: number;
+  height: number;
+  items: PositionedItem[];
+  /** rows of items grouped by Y baseline, sorted top→bottom then left→right */
+  rows: PositionedItem[][];
+}
+
+/** Extract layout-rich text per page using pdf.js text content + style map. */
+export async function extractLayoutPerPage(bytes: Uint8Array): Promise<PageLayout[]> {
+  const pdf = await loadPdfJs(bytes);
+  const out: PageLayout[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const vp = page.getViewport({ scale: 1 });
+    const tc: any = await page.getTextContent();
+    const styles = tc.styles || {};
+    const items: PositionedItem[] = [];
+    for (const it of tc.items as any[]) {
+      const tr = it.transform as number[];
+      if (!tr) continue;
+      const fontSize = Math.hypot(tr[2], tr[3]) || Math.abs(tr[3]) || 10;
+      const x = tr[4];
+      const y = tr[5];
+      const style = styles[it.fontName] || {};
+      const fn = (style.fontFamily || it.fontName || "").toLowerCase();
+      const bold = /bold|black|heavy|semibold/.test(fn);
+      const italic = /italic|oblique/.test(fn);
+      const str = String(it.str ?? "");
+      if (!str) continue;
+      items.push({
+        str,
+        x,
+        y,
+        width: it.width ?? 0,
+        height: it.height ?? fontSize,
+        fontSize,
+        fontName: it.fontName || "",
+        bold,
+        italic,
+      });
+    }
+    // Group into rows by baseline (tolerance proportional to font size)
+    const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
+    const rows: PositionedItem[][] = [];
+    for (const it of sorted) {
+      const row = rows[rows.length - 1];
+      const tol = Math.max(2, it.fontSize * 0.5);
+      if (row && Math.abs(row[0].y - it.y) <= tol) row.push(it);
+      else rows.push([it]);
+    }
+    for (const r of rows) r.sort((a, b) => a.x - b.x);
+    out.push({ width: vp.width, height: vp.height, items, rows });
+  }
+  return out;
+}
+
+/**
+ * Detect tables on a page by clustering rows whose items align into >=2 vertical columns.
+ * Returns table candidates with reconstructed rows × cols.
+ */
+export function detectTables(layout: PageLayout): string[][][] {
+  const tables: string[][][] = [];
+  const rows = layout.rows;
+  if (!rows.length) return tables;
+
+  // Detect rows that look "tabular" — 2+ items separated by big gaps
+  const isTabular = (row: PositionedItem[]) => {
+    if (row.length < 2) return false;
+    let bigGaps = 0;
+    for (let i = 1; i < row.length; i++) {
+      const gap = row[i].x - (row[i - 1].x + row[i - 1].width);
+      if (gap > row[i].fontSize * 1.5) bigGaps++;
+    }
+    return bigGaps >= 1;
+  };
+
+  let i = 0;
+  while (i < rows.length) {
+    if (!isTabular(rows[i])) { i++; continue; }
+    const block: PositionedItem[][] = [];
+    let j = i;
+    while (j < rows.length && isTabular(rows[j])) {
+      // stop if vertical gap to previous row is huge
+      if (block.length) {
+        const prev = block[block.length - 1][0];
+        if (prev.y - rows[j][0].y > prev.fontSize * 3) break;
+      }
+      block.push(rows[j]);
+      j++;
+    }
+    if (block.length >= 2) {
+      // Build column anchors from union of left-edges, then merge close ones
+      const anchors: number[] = [];
+      for (const r of block) for (const it of r) anchors.push(it.x);
+      anchors.sort((a, b) => a - b);
+      const merged: number[] = [];
+      const tol = Math.max(8, (block[0][0].fontSize || 10) * 0.8);
+      for (const a of anchors) {
+        if (!merged.length || a - merged[merged.length - 1] > tol) merged.push(a);
+      }
+      if (merged.length >= 2) {
+        const grid: string[][] = [];
+        for (const r of block) {
+          const cells: string[] = new Array(merged.length).fill("");
+          for (const it of r) {
+            // pick nearest column anchor
+            let best = 0;
+            let bestDist = Infinity;
+            for (let k = 0; k < merged.length; k++) {
+              const d = Math.abs(it.x - merged[k]);
+              if (d < bestDist) { bestDist = d; best = k; }
+            }
+            cells[best] = (cells[best] ? cells[best] + " " : "") + it.str;
+          }
+          grid.push(cells.map((c) => c.trim()));
+        }
+        tables.push(grid);
+      }
+    }
+    i = j;
+  }
+  return tables;
+}
+
 /** Build a brand new PDF from a sequence of images (each image = 1 page sized to image). */
 export async function imagesToPdf(
   files: File[],
