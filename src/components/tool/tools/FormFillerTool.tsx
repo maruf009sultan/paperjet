@@ -46,67 +46,61 @@ export default function FormFillerTool() {
       setPreviews(out);
       setPageDims(dims);
 
-      // Detect AcroForm fields with pdf-lib
+      // Detect AcroForm fields using pdf.js (most reliable for widget→page mapping)
       try {
-        const doc = await PDFDocument.load(b, { ignoreEncryption: true });
-        const form = doc.getForm();
         const detected: DetectedField[] = [];
         const initial: Record<string, any> = {};
-        for (const f of form.getFields()) {
-          const widgets = (f as any).acroField?.getWidgets?.() ?? [];
-          for (const w of widgets) {
-            const rectArr = w.getRectangle ? w.getRectangle() : null;
-            if (!rectArr) continue;
-            // find page index for this widget
-            const pageRef = w.P?.() ?? w.dict?.get?.(require ? null : null);
-            // pdf-lib convenience: walk pages and check refs
-            let pageIdx = -1;
-            const pages = doc.getPages();
-            for (let i = 0; i < pages.length; i++) {
-              const annots = pages[i].node.Annots?.();
-              if (!annots) continue;
-              const arr = annots.asArray ? annots.asArray() : [];
-              for (const a of arr) {
-                if (a === w.ref) { pageIdx = i; break; }
-              }
-              if (pageIdx >= 0) break;
-            }
-            if (pageIdx < 0) continue;
-            const dim = dims[pageIdx];
-            const x = rectArr.x / dim.w;
-            const yTopFromBottom = rectArr.y + rectArr.height;
-            const yTop = 1 - yTopFromBottom / dim.h;
-            const wN = rectArr.width / dim.w;
-            const hN = rectArr.height / dim.h;
-
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const vp = page.getViewport({ scale: 1 });
+          const annots = await page.getAnnotations();
+          for (const a of annots) {
+            if (a.subtype !== "Widget" || !a.fieldName) continue;
+            const ft = a.fieldType; // "Tx", "Btn", "Ch", "Sig"
+            if (ft === "Sig") continue;
+            const [x1, y1, x2, y2] = a.rect; // PDF coords from bottom-left
+            const x = Math.min(x1, x2) / vp.width;
+            const wN = Math.abs(x2 - x1) / vp.width;
+            const yTop = 1 - Math.max(y1, y2) / vp.height;
+            const hN = Math.abs(y2 - y1) / vp.height;
             let kind: DetectedField["kind"] = "text";
             let options: string[] | undefined;
             let multi = false;
-            let maxLen: number | undefined;
-            if (f instanceof PDFCheckBox) kind = "checkbox";
-            else if (f instanceof PDFRadioGroup) { kind = "radio"; options = f.getOptions(); }
-            else if (f instanceof PDFDropdown) { kind = "dropdown"; options = f.getOptions(); }
-            else if (f instanceof PDFOptionList) { kind = "list"; options = f.getOptions(); }
-            else if (f instanceof PDFTextField) {
+            let maxLen: number | undefined = a.maxLen ?? undefined;
+            if (ft === "Btn") {
+              if (a.checkBox) kind = "checkbox";
+              else if (a.radioButton) { kind = "radio"; options = a.exportValue ? [a.exportValue] : []; }
+              else continue; // pushbutton
+            } else if (ft === "Ch") {
+              kind = a.combo ? "dropdown" : "list";
+              options = (a.options || []).map((o: any) => o.exportValue || o.displayValue);
+            } else if (ft === "Tx") {
               kind = "text";
-              multi = f.isMultiline?.() ?? false;
-              maxLen = f.getMaxLength?.();
+              multi = !!a.multiLine;
             }
-            const name = f.getName();
+            const name = a.fieldName as string;
             detected.push({
-              name: kind === "radio" ? name : `${name}__${detected.length}`,
-              kind, page: pageIdx,
+              name: `${name}__${detected.length}`,
+              kind, page: i - 1,
               rect: { x, y: yTop, w: wN, h: hN },
               options, multi, maxLen,
             });
-            // Map back to true field name for values
-            const valKey = name;
-            if (kind === "checkbox") initial[valKey] = (f as PDFCheckBox).isChecked();
-            else if (kind === "radio") initial[valKey] = (f as PDFRadioGroup).getSelected() ?? "";
-            else if (kind === "dropdown") initial[valKey] = (f as PDFDropdown).getSelected()?.[0] ?? "";
-            else if (kind === "list") initial[valKey] = (f as PDFOptionList).getSelected()?.[0] ?? "";
-            else if (kind === "text") initial[valKey] = (f as PDFTextField).getText() ?? "";
+            if (initial[name] === undefined) {
+              if (kind === "checkbox") initial[name] = a.fieldValue === a.exportValue;
+              else if (kind === "radio") initial[name] = a.fieldValue ?? "";
+              else initial[name] = a.fieldValue ?? "";
+            }
           }
+        }
+        // Merge radio options across widgets sharing the same field name
+        const radioOpts: Record<string, Set<string>> = {};
+        for (const f of detected) if (f.kind === "radio") {
+          const k = fieldName(f.name);
+          (radioOpts[k] ||= new Set());
+          (f.options || []).forEach((o) => radioOpts[k].add(o));
+        }
+        for (const f of detected) if (f.kind === "radio") {
+          f.options = Array.from(radioOpts[fieldName(f.name)] || []);
         }
         setFields(detected);
         setValues(initial);
