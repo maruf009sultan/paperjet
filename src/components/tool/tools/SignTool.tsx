@@ -249,7 +249,7 @@ export default function SignTool() {
                       {"src" in a ? (
                         <img src={a.src} alt="" className="h-10 w-20 rounded bg-white object-contain" />
                       ) : (
-                        <span className="grid h-10 min-w-[5rem] place-items-center rounded bg-white px-2 text-xs text-foreground">{a.text}</span>
+              <span className="grid h-10 min-w-[5rem] place-items-center rounded bg-white px-2 text-xs text-foreground">{(a as any).text}</span>
                       )}
                       <span className="flex-1 truncate text-xs">{a.label}</span>
                       <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">{a.kind}</span>
