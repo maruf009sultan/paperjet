@@ -518,6 +518,28 @@ export async function cropPdf(
   return doc.save();
 }
 
+/** Crop with per-page rectangles (1-based map). Falls back to global rect for missing entries. */
+export async function cropPdfPerPage(
+  bytes: Uint8Array,
+  rects: Record<number, { x: number; y: number; w: number; h: number }>,
+  fallback?: { x: number; y: number; w: number; h: number },
+): Promise<Uint8Array> {
+  const doc = await loadPdfLib(bytes);
+  const all = doc.getPages();
+  all.forEach((p, idx) => {
+    const r = rects[idx + 1] ?? fallback;
+    if (!r) return;
+    const { width, height } = p.getSize();
+    const x = r.x * width;
+    const w = r.w * width;
+    const h = r.h * height;
+    const yBottom = height - r.y * height - h;
+    p.setCropBox(x, yBottom, w, h);
+    p.setMediaBox(x, yBottom, w, h);
+  });
+  return doc.save();
+}
+
 /** Rotate selected pages of an existing PDF. */
 export async function rotatePages(
   bytes: Uint8Array,
