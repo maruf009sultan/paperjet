@@ -135,19 +135,21 @@ export default function SignTool() {
         const page = doc.getPages()[p.page]; if (!page) continue;
         const { width, height } = page.getSize();
         if (asset.kind === "signature" || asset.kind === "initials") {
+          const aImg = asset as Extract<Asset, { src: string }>;
           let img = cache.get(asset.id);
           if (!img) {
-            const data = asset.src.split(",")[1];
+            const data = aImg.src.split(",")[1];
             const u = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
             img = await doc.embedPng(u);
             cache.set(asset.id, img);
           }
           const w = p.w * width;
-          const h = (p.h ?? p.w / asset.aspect) * height;
+          const h = (p.h ?? p.w / aImg.aspect) * height;
           page.drawImage(img, { x: p.x * width, y: height - p.y * height - h, width: w, height: h });
         } else {
+          const aTxt = asset as Extract<Asset, { text: string }>;
           const size = p.fontSize ?? 14;
-          page.drawText(asset.text, {
+          page.drawText(aTxt.text, {
             x: p.x * width, y: height - p.y * height - size, size, font: helv, color: rgb(0.06, 0.09, 0.16),
           });
         }
