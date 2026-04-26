@@ -5,7 +5,7 @@ import { ResultBar } from "../ResultBar";
 import { downloadBlob, imagesToPdf } from "@/lib/pdf-engine";
 import {
   loadToCanvas, detectDocumentQuad, defaultQuad, warpToRect, applyFilter,
-  canvasToFile, orderCorners, type Filter, type Point, type Quad,
+  canvasToFile, type Filter, type Quad,
 } from "@/lib/scanner-engine";
 
 type Page = {
