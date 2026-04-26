@@ -344,29 +344,74 @@ export async function addPageNumbers(
     fontSize?: number;
     format?: string; // "{n} / {total}"
     startAt?: number;
+    numbering?: "arabic" | "roman" | "ROMAN" | "alpha" | "ALPHA";
+    range?: { from: number; to: number }; // 1-based inclusive
+    color?: string;
+    fontFamily?: "helvetica" | "times" | "courier";
+    bold?: boolean;
+    margin?: number;
   } = {},
 ): Promise<Uint8Array> {
   const doc = await loadPdfLib(bytes);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const fam = opts.fontFamily ?? "helvetica";
+  const bold = !!opts.bold;
+  const fontMap = {
+    helvetica: bold ? StandardFonts.HelveticaBold : StandardFonts.Helvetica,
+    times: bold ? StandardFonts.TimesRomanBold : StandardFonts.TimesRoman,
+    courier: bold ? StandardFonts.CourierBold : StandardFonts.Courier,
+  } as const;
+  const font = await doc.embedFont(fontMap[fam]);
   const size = opts.fontSize ?? 11;
   const startAt = opts.startAt ?? 1;
   const fmt = opts.format ?? "{n}";
   const position = opts.position ?? "bottom-center";
+  const c = hexToRgb(opts.color ?? "#1a1f2e");
+  const margin = opts.margin ?? 28;
   const pages = doc.getPages();
   const total = pages.length;
+  const range = opts.range ?? { from: 1, to: total };
   pages.forEach((p, i) => {
-    const text = fmt.replace("{n}", String(i + startAt)).replace("{total}", String(total));
+    const oneBased = i + 1;
+    if (oneBased < range.from || oneBased > range.to) return;
+    const numIdx = oneBased - range.from + startAt;
+    const numStr = formatNumber(numIdx, opts.numbering ?? "arabic");
+    const totStr = formatNumber(range.to - range.from + startAt, opts.numbering ?? "arabic");
+    const text = fmt.replace(/\{n\}/g, numStr).replace(/\{total\}/g, totStr);
     const { width, height } = p.getSize();
     const tw = font.widthOfTextAtSize(text, size);
-    const margin = 28;
     let x = margin;
     let y = margin;
     if (position.includes("right")) x = width - tw - margin;
     if (position.includes("center")) x = (width - tw) / 2;
     if (position.startsWith("top")) y = height - margin;
-    p.drawText(text, { x, y, size, font, color: rgb(0.1, 0.13, 0.18) });
+    p.drawText(text, { x, y, size, font, color: rgb(c.r, c.g, c.b) });
   });
   return doc.save();
+}
+
+function formatNumber(n: number, mode: "arabic" | "roman" | "ROMAN" | "alpha" | "ALPHA"): string {
+  if (mode === "arabic") return String(n);
+  if (mode === "roman" || mode === "ROMAN") {
+    if (n <= 0) return String(n);
+    const map: [number, string][] = [
+      [1000, "m"], [900, "cm"], [500, "d"], [400, "cd"],
+      [100, "c"], [90, "xc"], [50, "l"], [40, "xl"],
+      [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"],
+    ];
+    let s = "";
+    let v = n;
+    for (const [val, sym] of map) { while (v >= val) { s += sym; v -= val; } }
+    return mode === "ROMAN" ? s.toUpperCase() : s;
+  }
+  // alpha: 1=a, 26=z, 27=aa
+  let v = n;
+  let s = "";
+  while (v > 0) {
+    const r = (v - 1) % 26;
+    s = String.fromCharCode(97 + r) + s;
+    v = Math.floor((v - 1) / 26);
+  }
+  return mode === "ALPHA" ? s.toUpperCase() : s;
 }
 
 /** Watermark every page with text or image. */
@@ -379,6 +424,9 @@ export async function watermarkPdf(
     rotation?: number;
     fontSize?: number;
     color?: string;
+    position?: "center" | "tile" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+    pageRange?: { from: number; to: number }; // 1-based inclusive
+    behind?: boolean;
   },
 ): Promise<Uint8Array> {
   const doc = await loadPdfLib(bytes);
@@ -395,33 +443,56 @@ export async function watermarkPdf(
   const opacity = opts.opacity ?? 0.18;
   const rot = opts.rotation ?? -30;
   const c = hexToRgb(opts.color ?? "#1f2937");
-  for (const p of doc.getPages()) {
+  const pages = doc.getPages();
+  const range = opts.pageRange ?? { from: 1, to: pages.length };
+  const position = opts.position ?? "center";
+  pages.forEach((p, i) => {
+    const oneBased = i + 1;
+    if (oneBased < range.from || oneBased > range.to) return;
     const { width, height } = p.getSize();
-    if (opts.text) {
-      const tw = helv.widthOfTextAtSize(opts.text, size);
-      p.drawText(opts.text, {
-        x: width / 2 - tw / 2,
-        y: height / 2 - size / 2,
+    const drawText = (cx: number, cy: number) => {
+      const tw = helv.widthOfTextAtSize(opts.text!, size);
+      p.drawText(opts.text!, {
+        x: cx - tw / 2,
+        y: cy - size / 2,
         size,
         font: helv,
         color: rgb(c.r, c.g, c.b),
         opacity,
         rotate: degrees(rot),
       });
-    }
-    if (img) {
-      const iw = Math.min(width * 0.5, img.width);
+    };
+    const drawImg = (cx: number, cy: number, scale = 0.5) => {
+      const iw = Math.min(width * scale, img.width);
       const ih = (img.height / img.width) * iw;
       p.drawImage(img, {
-        x: width / 2 - iw / 2,
-        y: height / 2 - ih / 2,
+        x: cx - iw / 2,
+        y: cy - ih / 2,
         width: iw,
         height: ih,
         opacity,
         rotate: degrees(rot),
       });
+    };
+    const positions: Array<[number, number]> = [];
+    const pad = 60;
+    if (position === "tile") {
+      // 3x3 grid
+      for (let yi = 0; yi < 3; yi++) {
+        for (let xi = 0; xi < 3; xi++) {
+          positions.push([(width / 4) * (xi + 1), (height / 4) * (yi + 1)]);
+        }
+      }
+    } else if (position === "top-left") positions.push([pad + size, height - pad - size]);
+    else if (position === "top-right") positions.push([width - pad - size, height - pad - size]);
+    else if (position === "bottom-left") positions.push([pad + size, pad + size]);
+    else if (position === "bottom-right") positions.push([width - pad - size, pad + size]);
+    else positions.push([width / 2, height / 2]);
+    for (const [cx, cy] of positions) {
+      if (opts.text) drawText(cx, cy);
+      if (img) drawImg(cx, cy, position === "tile" ? 0.22 : 0.5);
     }
-  }
+  });
   return doc.save();
 }
 
