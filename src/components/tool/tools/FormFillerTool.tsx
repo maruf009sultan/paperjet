@@ -93,14 +93,15 @@ export default function FormFillerTool() {
           }
         }
         // Merge radio options across widgets sharing the same field name
+        const fname = (id: string) => id.split("__")[0];
         const radioOpts: Record<string, Set<string>> = {};
         for (const f of detected) if (f.kind === "radio") {
-          const k = fieldName(f.name);
+          const k = fname(f.name);
           (radioOpts[k] ||= new Set());
           (f.options || []).forEach((o) => radioOpts[k].add(o));
         }
         for (const f of detected) if (f.kind === "radio") {
-          f.options = Array.from(radioOpts[fieldName(f.name)] || []);
+          f.options = Array.from(radioOpts[fname(f.name)] || []);
         }
         setFields(detected);
         setValues(initial);
