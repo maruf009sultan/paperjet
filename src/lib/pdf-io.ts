@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, PageSizes } from "pdf-lib";
 import { pdfjsLib } from "./pdf-worker";
 import type { PdfDoc, Annotation } from "./types";
 import { uid } from "./editor-store";
@@ -15,12 +15,14 @@ export async function loadPdfFromFile(file: File): Promise<PdfDoc> {
   // pdfjs needs a fresh copy because it transfers ownership
   const task = pdfjsLib.getDocument({ data: buf.slice(0) });
   const pdf = await task.promise;
+  const sourceId = uid();
   const pages = [];
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1);
     const vp = page.getViewport({ scale: 1 });
     pages.push({
       id: uid(),
+      sourceId,
       originalIndex: i,
       rotation: 0 as const,
       width: vp.width,
@@ -30,9 +32,40 @@ export async function loadPdfFromFile(file: File): Promise<PdfDoc> {
   return {
     fileName: file.name,
     fileBytes: buf,
+    primarySourceId: sourceId,
+    sources: { [sourceId]: buf },
     pages,
     annotations: [],
   };
+}
+
+export interface LoadedSource {
+  sourceId: string;
+  bytes: Uint8Array;
+  pages: { originalIndex: number; width: number; height: number }[];
+}
+
+/**
+ * Load an additional PDF as a new source. Caller is responsible for adding
+ * the bytes to doc.sources and inserting page metas.
+ */
+export async function loadAdditionalPdf(file: File): Promise<LoadedSource> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const task = pdfjsLib.getDocument({ data: buf.slice(0) });
+  const pdf = await task.promise;
+  const pages: LoadedSource["pages"] = [];
+  for (let i = 0; i < pdf.numPages; i++) {
+    const page = await pdf.getPage(i + 1);
+    const vp = page.getViewport({ scale: 1 });
+    pages.push({ originalIndex: i, width: vp.width, height: vp.height });
+  }
+  return { sourceId: uid(), bytes: buf, pages };
+}
+
+/** Standard A4 portrait dimensions in PDF user-space units (points). */
+export function blankPageSize(): { width: number; height: number } {
+  const [w, h] = PageSizes.A4;
+  return { width: w, height: h };
 }
 
 export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
