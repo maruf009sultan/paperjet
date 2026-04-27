@@ -1,102 +1,172 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { RotateCw } from "lucide-react";
+import { RotateCw, RotateCcw } from "lucide-react";
 import { Dropzone } from "../Dropzone";
 import { ResultBar } from "../ResultBar";
-import { downloadBlob, expandRanges, parseRanges, readBytes, rotatePages, loadPdfLib } from "@/lib/pdf-engine";
+import { usePageThumbs } from "../PageGrid";
+import { downloadBlob, readBytes, loadPdfLib } from "@/lib/pdf-engine";
+import { PDFDocument, degrees } from "pdf-lib";
 
 export default function RotateTool() {
   const [file, setFile] = useState<File | null>(null);
-  const [angle, setAngle] = useState<90 | 180 | 270>(90);
-  const [scope, setScope] = useState<"all" | "ranges">("all");
-  const [ranges, setRanges] = useState("");
-  const [pageCount, setPageCount] = useState(0);
+  const [bytes, setBytes] = useState<Uint8Array | null>(null);
+  const [rotations, setRotations] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const { thumbs, loading: thumbing } = usePageThumbs(bytes);
 
   useEffect(() => {
-    if (!file) return;
+    if (!file) {
+      setBytes(null);
+      setRotations({});
+      return;
+    }
     (async () => {
-      const doc = await loadPdfLib(await readBytes(file));
-      setPageCount(doc.getPageCount());
-      setRanges(`1-${doc.getPageCount()}`);
+      const b = await readBytes(file);
+      setBytes(b);
+      const doc = await loadPdfLib(b);
+      const init: Record<number, number> = {};
+      for (let i = 1; i <= doc.getPageCount(); i++) init[i] = 0;
+      setRotations(init);
     })();
   }, [file]);
 
+  const rotateOne = (n: number, delta: 90 | -90) =>
+    setRotations((prev) => ({ ...prev, [n]: ((prev[n] || 0) + delta + 360) % 360 }));
+
+  const rotateAll = (delta: 90 | -90) =>
+    setRotations((prev) => {
+      const next: Record<number, number> = {};
+      for (const k of Object.keys(prev))
+        next[Number(k)] = ((prev[Number(k)] + delta + 360) % 360) as number;
+      return next;
+    });
+
+  const resetAll = () => setRotations((prev) => Object.fromEntries(Object.keys(prev).map((k) => [k, 0])));
+
+  const totalChanges = Object.values(rotations).filter((r) => r !== 0).length;
+
   const run = async () => {
-    if (!file) return;
+    if (!file || !bytes) return;
     setLoading(true);
     try {
-      const bytes = await readBytes(file);
-      const pages = scope === "all" ? undefined : expandRanges(parseRanges(ranges, pageCount));
-      const out = await rotatePages(bytes, angle, pages);
-      setResult({ name: file.name.replace(/\.pdf$/i, "") + "-rotated.pdf", bytes: out });
-      toast.success("Rotated!");
-    } catch (e) { console.error(e); toast.error("Failed to rotate."); }
-    finally { setLoading(false); }
+      const doc = await PDFDocument.load(bytes);
+      const pages = doc.getPages();
+      pages.forEach((p, i) => {
+        const r = rotations[i + 1] || 0;
+        if (!r) return;
+        const cur = p.getRotation().angle;
+        p.setRotation(degrees((cur + r) % 360));
+      });
+      const out = await doc.save();
+      setResult({
+        name: file.name.replace(/\.pdf$/i, "") + "-rotated.pdf",
+        bytes: out,
+      });
+      toast.success(`Rotated ${totalChanges} page${totalChanges === 1 ? "" : "s"}`);
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to rotate.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div>
-      <Dropzone
-        accept="application/pdf,.pdf"
-        onFiles={(f) => { setFile(f[0]); setResult(null); }}
-        files={file ? [file] : []}
-        onRemove={() => setFile(null)}
-      />
+      {!file && (
+        <Dropzone accept="application/pdf,.pdf" onFiles={(f) => setFile(f[0])} />
+      )}
       {file && (
-        <div className="mx-6 mb-4 space-y-5 rounded-2xl border border-border bg-canvas/40 p-5">
-          <div>
-            <div className="mb-2 text-sm font-medium">Rotation</div>
-            <div className="flex gap-2">
-              {[90, 180, 270].map((a) => (
-                <button
-                  key={a}
-                  onClick={() => setAngle(a as 90 | 180 | 270)}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold ${
-                    angle === a ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <RotateCw className="h-3.5 w-3.5" style={{ transform: `rotate(${a / 4}deg)` }} />
-                  {a}°
-                </button>
-              ))}
-            </div>
+        <div className="space-y-5 p-6">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-canvas/40 p-4">
+            <span className="text-sm font-medium">Bulk:</span>
+            <button
+              onClick={() => rotateAll(-90)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> All −90°
+            </button>
+            <button
+              onClick={() => rotateAll(90)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent"
+            >
+              <RotateCw className="h-3.5 w-3.5" /> All +90°
+            </button>
+            <button
+              onClick={resetAll}
+              className="rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Reset
+            </button>
+            <span className="ml-auto text-xs text-muted-foreground">
+              {totalChanges} of {thumbs.length} pages rotated
+            </span>
           </div>
-          <div>
-            <div className="mb-2 text-sm font-medium">Apply to</div>
-            <div className="flex gap-2">
-              {(["all", "ranges"] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setScope(s)}
-                  className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
-                    scope === s ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {s === "all" ? "All pages" : "Specific pages"}
-                </button>
-              ))}
+
+          {thumbing ? (
+            <div className="py-12 text-center text-sm text-muted-foreground">Rendering pages…</div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              {thumbs.map((t) => {
+                const r = rotations[t.index] || 0;
+                return (
+                  <div
+                    key={t.index}
+                    className={`group relative overflow-hidden rounded-xl border-2 bg-white transition-all ${
+                      r ? "border-primary" : "border-border"
+                    }`}
+                  >
+                    <div className="grid place-items-center" style={{ aspectRatio: "1 / 1.4" }}>
+                      <img
+                        src={t.dataUrl}
+                        alt={`Page ${t.index}`}
+                        className="block max-h-full max-w-full transition-transform duration-200"
+                        style={{ transform: `rotate(${r}deg)` }}
+                      />
+                    </div>
+                    <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent px-2 py-1 text-[11px] font-semibold text-white">
+                      <span>Page {t.index}</span>
+                      {r ? <span>{r}°</span> : null}
+                    </div>
+                    <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-gradient-to-t from-black/70 to-transparent px-2 py-2 opacity-0 transition-opacity group-hover:opacity-100">
+                      <button
+                        onClick={() => rotateOne(t.index, -90)}
+                        className="grid h-7 w-7 place-items-center rounded-md bg-white/20 text-white backdrop-blur hover:bg-white/30"
+                        title="Rotate left"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => rotateOne(t.index, 90)}
+                        className="grid h-7 w-7 place-items-center rounded-md bg-white/20 text-white backdrop-blur hover:bg-white/30"
+                        title="Rotate right"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            {scope === "ranges" && (
-              <input
-                value={ranges}
-                onChange={(e) => setRanges(e.target.value)}
-                placeholder="e.g. 1-3, 5"
-                className="mt-3 w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm focus:border-primary focus:outline-none"
-              />
-            )}
-          </div>
+          )}
         </div>
       )}
       <ResultBar
         loading={loading}
         resultName={result?.name}
-        onDownload={() => result && downloadBlob(result.bytes as BlobPart, result.name, "application/pdf")}
+        onDownload={() =>
+          result && downloadBlob(result.bytes as BlobPart, result.name, "application/pdf")
+        }
         onPrimary={run}
-        primaryLabel="Rotate"
-        disabled={!file}
-        onReset={() => { setFile(null); setResult(null); }}
+        primaryLabel="Apply rotation"
+        disabled={!file || !totalChanges}
+        onReset={() => {
+          setFile(null);
+          setBytes(null);
+          setResult(null);
+          setRotations({});
+        }}
       />
     </div>
   );

@@ -604,6 +604,60 @@ export async function mergePdfs(files: (File | Blob | Uint8Array)[]): Promise<Ui
   return out.save();
 }
 
+/** Merge several sources, each with optional page selection (1-based). */
+export async function mergePdfsWithSelections(
+  parts: { bytes: Uint8Array; pages?: number[] }[],
+): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  for (const part of parts) {
+    const src = await PDFDocument.load(part.bytes);
+    const indices = (part.pages && part.pages.length
+      ? part.pages
+      : src.getPageIndices().map((i) => i + 1)
+    ).map((n) => n - 1);
+    const copied = await out.copyPages(src, indices);
+    copied.forEach((p) => out.addPage(p));
+  }
+  return out.save();
+}
+
+/** Split a PDF into multiple new PDFs, one per range. */
+export async function splitByRanges(
+  bytes: Uint8Array,
+  ranges: PageRange[],
+): Promise<{ name: string; bytes: Uint8Array; range: PageRange }[]> {
+  const src = await PDFDocument.load(bytes);
+  const out: { name: string; bytes: Uint8Array; range: PageRange }[] = [];
+  for (const r of ranges) {
+    const newDoc = await PDFDocument.create();
+    const ids: number[] = [];
+    for (let n = r.from; n <= r.to; n++) ids.push(n - 1);
+    const copied = await newDoc.copyPages(src, ids);
+    copied.forEach((p) => newDoc.addPage(p));
+    const data = await newDoc.save();
+    out.push({
+      name: r.from === r.to ? `page-${r.from}.pdf` : `pages-${r.from}-${r.to}.pdf`,
+      bytes: data,
+      range: r,
+    });
+  }
+  return out;
+}
+
+/** Split into chunks of N pages each. */
+export async function splitEveryN(
+  bytes: Uint8Array,
+  pagesPerFile: number,
+): Promise<{ name: string; bytes: Uint8Array; range: PageRange }[]> {
+  const src = await PDFDocument.load(bytes);
+  const total = src.getPageCount();
+  const ranges: PageRange[] = [];
+  for (let i = 1; i <= total; i += pagesPerFile) {
+    ranges.push({ from: i, to: Math.min(total, i + pagesPerFile - 1) });
+  }
+  return splitByRanges(bytes, ranges);
+}
+
 /** Flatten: bake annotations & forms into page content using pdfjs render. */
 export async function flattenPdf(bytes: Uint8Array): Promise<Uint8Array> {
   return compressPdf(bytes, { quality: 0.95, dpi: 150 });
