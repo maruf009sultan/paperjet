@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, PageSizes } from "pdf-lib";
 import { pdfjsLib } from "./pdf-worker";
 import type { PdfDoc, Annotation } from "./types";
 import { uid } from "./editor-store";
@@ -15,12 +15,14 @@ export async function loadPdfFromFile(file: File): Promise<PdfDoc> {
   // pdfjs needs a fresh copy because it transfers ownership
   const task = pdfjsLib.getDocument({ data: buf.slice(0) });
   const pdf = await task.promise;
+  const sourceId = uid();
   const pages = [];
   for (let i = 0; i < pdf.numPages; i++) {
     const page = await pdf.getPage(i + 1);
     const vp = page.getViewport({ scale: 1 });
     pages.push({
       id: uid(),
+      sourceId,
       originalIndex: i,
       rotation: 0 as const,
       width: vp.width,
@@ -30,30 +32,71 @@ export async function loadPdfFromFile(file: File): Promise<PdfDoc> {
   return {
     fileName: file.name,
     fileBytes: buf,
+    primarySourceId: sourceId,
+    sources: { [sourceId]: buf },
     pages,
     annotations: [],
   };
 }
 
+export interface LoadedSource {
+  sourceId: string;
+  bytes: Uint8Array;
+  pages: { originalIndex: number; width: number; height: number }[];
+}
+
+/**
+ * Load an additional PDF as a new source. Caller is responsible for adding
+ * the bytes to doc.sources and inserting page metas.
+ */
+export async function loadAdditionalPdf(file: File): Promise<LoadedSource> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const task = pdfjsLib.getDocument({ data: buf.slice(0) });
+  const pdf = await task.promise;
+  const pages: LoadedSource["pages"] = [];
+  for (let i = 0; i < pdf.numPages; i++) {
+    const page = await pdf.getPage(i + 1);
+    const vp = page.getViewport({ scale: 1 });
+    pages.push({ originalIndex: i, width: vp.width, height: vp.height });
+  }
+  return { sourceId: uid(), bytes: buf, pages };
+}
+
+/** Standard A4 portrait dimensions in PDF user-space units (points). */
+export function blankPageSize(): { width: number; height: number } {
+  const [w, h] = PageSizes.A4;
+  return { width: w, height: h };
+}
+
 export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
-  const src = await PDFDocument.load(doc.fileBytes);
   const out = await PDFDocument.create();
   const helv = await out.embedFont(StandardFonts.Helvetica);
   const helvBold = await out.embedFont(StandardFonts.HelveticaBold);
   const helvObl = await out.embedFont(StandardFonts.HelveticaOblique);
   const helvBoldObl = await out.embedFont(StandardFonts.HelveticaBoldOblique);
 
-  // Copy in the order specified by doc.pages, applying rotation.
-  const copied = await out.copyPages(
-    src,
-    doc.pages.map((p) => p.originalIndex),
-  );
-  for (let i = 0; i < copied.length; i++) {
-    const page = copied[i];
-    const meta = doc.pages[i];
-    const baseRot = page.getRotation().angle;
-    page.setRotation(degrees((baseRot + meta.rotation) % 360));
-    out.addPage(page);
+  // Lazily load each unique source PDF and copy pages from it in order.
+  const sourceDocs = new Map<string, any>();
+  async function getSource(id: string) {
+    if (sourceDocs.has(id)) return sourceDocs.get(id);
+    const bytes = doc.sources[id] ?? doc.fileBytes;
+    const d = await PDFDocument.load(bytes);
+    sourceDocs.set(id, d);
+    return d;
+  }
+
+  for (const meta of doc.pages) {
+    if (meta.sourceId === "blank") {
+      out.addPage([meta.width, meta.height]);
+      const p = out.getPage(out.getPageCount() - 1);
+      p.setRotation(degrees(meta.rotation % 360));
+      continue;
+    }
+    const src = await getSource(meta.sourceId);
+    const [copied] = await out.copyPages(src, [meta.originalIndex]);
+    const baseRot = copied.getRotation().angle;
+    copied.setRotation(degrees((baseRot + meta.rotation) % 360));
+    out.addPage(copied);
   }
 
   // Embed annotations on each page.

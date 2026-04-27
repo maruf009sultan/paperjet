@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useReducer, useRef } from "react";
-import type { Annotation, PdfDoc, Tool } from "./types";
+import type { Annotation, PageMeta, PdfDoc, Tool } from "./types";
 
 interface State {
   doc: PdfDoc | null;
@@ -29,6 +29,7 @@ type Action =
   | { type: "REPLACE_PAGES"; pages: PdfDoc["pages"] }
   | { type: "ROTATE_PAGE"; pageId: string; delta: 90 | -90 }
   | { type: "DELETE_PAGE"; pageId: string }
+  | { type: "INSERT_PAGES"; at: number; pages: PageMeta[]; addSource?: { id: string; bytes: Uint8Array } }
   | { type: "UNDO" }
   | { type: "REDO" };
 
@@ -145,6 +146,29 @@ function reducer(state: State, action: Action): State {
         currentPage: Math.min(s.currentPage, Math.max(0, newPages.length - 1)),
       };
     }
+    case "INSERT_PAGES": {
+      if (!state.doc) return state;
+      const s = snapshot(state);
+      const insertCount = action.pages.length;
+      const at = Math.max(0, Math.min(action.at, s.doc!.pages.length));
+      const pages = [
+        ...s.doc!.pages.slice(0, at),
+        ...action.pages,
+        ...s.doc!.pages.slice(at),
+      ];
+      const sources = action.addSource
+        ? { ...s.doc!.sources, [action.addSource.id]: action.addSource.bytes }
+        : s.doc!.sources;
+      // shift annotations on existing pages at/after `at`
+      const annotations = s.doc!.annotations.map((a) =>
+        a.pageIndex >= at ? { ...a, pageIndex: a.pageIndex + insertCount } : a,
+      );
+      return {
+        ...s,
+        doc: { ...s.doc!, pages, sources, annotations },
+        currentPage: at,
+      };
+    }
     case "UNDO": {
       const past = state.history.past;
       if (!past.length || !state.doc) return state;
@@ -209,6 +233,11 @@ export function useEditorActions() {
       rotatePage: (pageId: string, delta: 90 | -90) =>
         dispatch({ type: "ROTATE_PAGE", pageId, delta }),
       deletePage: (pageId: string) => dispatch({ type: "DELETE_PAGE", pageId }),
+      insertPages: (
+        at: number,
+        pages: PageMeta[],
+        addSource?: { id: string; bytes: Uint8Array },
+      ) => dispatch({ type: "INSERT_PAGES", at, pages, addSource }),
       undo: () => dispatch({ type: "UNDO" }),
       redo: () => dispatch({ type: "REDO" }),
       load: (doc: PdfDoc) => dispatch({ type: "SET_DOC", doc }),
