@@ -200,18 +200,24 @@ function Thumb({ meta }: { meta: PageMeta }) {
   const { doc } = useEditor();
   const [src, setSrc] = useState<string | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
-  const key = `${meta.id}:${meta.rotation}`;
+  const key = `${meta.id}:${meta.sourceId}:${meta.rotation}`;
 
   useEffect(() => {
     let cancelled = false;
     if (!doc) return;
+    if (meta.sourceId === "blank") {
+      // No render needed; the empty white div below acts as the thumbnail.
+      setSrc(null);
+      return;
+    }
     const cached = thumbCache.get(key);
     if (cached) {
       setSrc(cached);
       return;
     }
     (async () => {
-      const pdf = await pdfjsLib.getDocument({ data: doc.fileBytes.slice(0) }).promise;
+      const bytes = doc.sources[meta.sourceId] ?? doc.fileBytes;
+      const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
       const page = await pdf.getPage(meta.originalIndex + 1);
       const targetW = 180;
       const viewport = page.getViewport({
@@ -234,7 +240,7 @@ function Thumb({ meta }: { meta: PageMeta }) {
     return () => {
       cancelled = true;
     };
-  }, [doc, key, meta.originalIndex, meta.rotation, meta.width]);
+  }, [doc, key, meta.sourceId, meta.originalIndex, meta.rotation, meta.width]);
 
   const swap = meta.rotation === 90 || meta.rotation === 270;
   const ratio = swap ? meta.width / meta.height : meta.height / meta.width;
@@ -244,7 +250,11 @@ function Thumb({ meta }: { meta: PageMeta }) {
       className="relative w-full overflow-hidden rounded-md bg-white pdf-page-shadow"
       style={{ aspectRatio: `1 / ${ratio}` }}
     >
-      {src ? (
+      {meta.sourceId === "blank" ? (
+        <div className="grid h-full w-full place-items-center text-[10px] uppercase tracking-wider text-muted-foreground/50">
+          blank
+        </div>
+      ) : src ? (
         <img src={src} alt="" className="block h-full w-full object-cover" />
       ) : (
         <div className="h-full w-full animate-pulse bg-muted" />
