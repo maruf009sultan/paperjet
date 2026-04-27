@@ -60,7 +60,8 @@ export type Annotation =
 
 export interface PageMeta {
   id: string;
-  originalIndex: number; // index into source pdf
+  sourceId: string; // key into PdfDoc.sources; "blank" for blank pages
+  originalIndex: number; // index into the source pdf (ignored for blank)
   rotation: 0 | 90 | 180 | 270;
   width: number;
   height: number;
@@ -68,7 +69,9 @@ export interface PageMeta {
 
 export interface PdfDoc {
   fileName: string;
-  fileBytes: Uint8Array; // original
+  fileBytes: Uint8Array; // original (kept for back-compat; same as sources[primarySourceId])
+  primarySourceId: string;
+  sources: Record<string, Uint8Array>; // sourceId → original PDF bytes
   pages: PageMeta[];
   annotations: Annotation[];
 }
