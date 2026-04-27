@@ -69,24 +69,34 @@ export function blankPageSize(): { width: number; height: number } {
 }
 
 export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
-  const src = await PDFDocument.load(doc.fileBytes);
   const out = await PDFDocument.create();
   const helv = await out.embedFont(StandardFonts.Helvetica);
   const helvBold = await out.embedFont(StandardFonts.HelveticaBold);
   const helvObl = await out.embedFont(StandardFonts.HelveticaOblique);
   const helvBoldObl = await out.embedFont(StandardFonts.HelveticaBoldOblique);
 
-  // Copy in the order specified by doc.pages, applying rotation.
-  const copied = await out.copyPages(
-    src,
-    doc.pages.map((p) => p.originalIndex),
-  );
-  for (let i = 0; i < copied.length; i++) {
-    const page = copied[i];
-    const meta = doc.pages[i];
-    const baseRot = page.getRotation().angle;
-    page.setRotation(degrees((baseRot + meta.rotation) % 360));
-    out.addPage(page);
+  // Lazily load each unique source PDF and copy pages from it in order.
+  const sourceDocs = new Map<string, any>();
+  async function getSource(id: string) {
+    if (sourceDocs.has(id)) return sourceDocs.get(id);
+    const bytes = doc.sources[id] ?? doc.fileBytes;
+    const d = await PDFDocument.load(bytes);
+    sourceDocs.set(id, d);
+    return d;
+  }
+
+  for (const meta of doc.pages) {
+    if (meta.sourceId === "blank") {
+      out.addPage([meta.width, meta.height]);
+      const p = out.getPage(out.getPageCount() - 1);
+      p.setRotation(degrees(meta.rotation % 360));
+      continue;
+    }
+    const src = await getSource(meta.sourceId);
+    const [copied] = await out.copyPages(src, [meta.originalIndex]);
+    const baseRot = copied.getRotation().angle;
+    copied.setRotation(degrees((baseRot + meta.rotation) % 360));
+    out.addPage(copied);
   }
 
   // Embed annotations on each page.
