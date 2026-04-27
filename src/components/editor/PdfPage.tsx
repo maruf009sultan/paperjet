@@ -6,7 +6,7 @@ import type { PageMeta } from "@/lib/types";
 
 const pdfCache = new WeakMap<Uint8Array, Promise<any>>();
 
-function getPdf(bytes: Uint8Array) {
+export function getPdf(bytes: Uint8Array) {
   let p = pdfCache.get(bytes);
   if (!p) {
     p = pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
@@ -38,7 +38,26 @@ export function PdfPage({ meta, pageIndex, containerWidth }: Props) {
     let cancelled = false;
     if (!doc) return;
     (async () => {
-      const pdf = await getPdf(doc.fileBytes);
+      if (meta.sourceId === "blank") {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        const w = renderW * dpr;
+        const h = renderH * dpr;
+        canvas.width = w;
+        canvas.height = h;
+        canvas.style.width = `${renderW}px`;
+        canvas.style.height = `${renderH}px`;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+        }
+        if (!cancelled) setRenderedSize({ w: renderW, h: renderH });
+        return;
+      }
+      const bytes = doc.sources[meta.sourceId] ?? doc.fileBytes;
+      const pdf = await getPdf(bytes);
       const page = await pdf.getPage(meta.originalIndex + 1);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const viewport = page.getViewport({ scale: scale * dpr, rotation: rot });
@@ -61,7 +80,7 @@ export function PdfPage({ meta, pageIndex, containerWidth }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [doc, meta.originalIndex, scale, rot]);
+  }, [doc, meta.sourceId, meta.originalIndex, scale, rot, renderW, renderH]);
 
   return (
     <div
