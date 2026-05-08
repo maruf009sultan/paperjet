@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
 import { PdfPage } from "./PdfPage";
 import { PropertiesBar } from "./PropertiesBar";
+import { FindBar } from "./FindBar";
 
 export function EditorCanvas() {
   const { doc, pageRefs } = useEditor();
@@ -43,6 +44,7 @@ export function EditorCanvas() {
   return (
     <div className="relative flex-1 bg-canvas">
       <PropertiesBar />
+      <FindBar />
       <div
         ref={scrollRef}
         className="scrollbar-thin h-full overflow-auto px-6 py-10"
