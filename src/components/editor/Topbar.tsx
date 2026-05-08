@@ -7,6 +7,9 @@ import {
   Loader2,
   ZoomIn,
   ZoomOut,
+  ChevronUp,
+  ChevronDown,
+  Search,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -14,9 +17,24 @@ import { exportPdf, downloadBytes } from "@/lib/pdf-io";
 import { toast } from "sonner";
 
 export function Topbar() {
-  const { doc, history, zoom } = useEditor();
-  const { undo, redo, reset, setZoom } = useEditorActions();
+  const { doc, history, zoom, currentPage, pageRefs } = useEditor();
+  const { undo, redo, reset, setZoom, setPage } = useEditorActions();
   const [exporting, setExporting] = useState(false);
+  const [pageInput, setPageInput] = useState("");
+
+  const pageCount = doc?.pages.length ?? 0;
+
+  const goToPage = (idx: number) => {
+    if (!doc) return;
+    const clamped = Math.max(0, Math.min(pageCount - 1, idx));
+    const el = pageRefs.current[clamped];
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    setPage(clamped);
+  };
+
+  const openFind = () => {
+    window.dispatchEvent(new CustomEvent("editor:open-find"));
+  };
 
   const handleExport = async () => {
     if (!doc) return;
@@ -56,6 +74,48 @@ export function Topbar() {
         </ToolbarBtn>
         <ToolbarBtn onClick={redo} disabled={!history.future.length} title="Redo (⌘⇧Z)">
           <Redo2 className="h-4 w-4" />
+        </ToolbarBtn>
+        <div className="mx-1 h-6 w-px bg-border" />
+        <ToolbarBtn
+          onClick={() => goToPage(currentPage - 1)}
+          disabled={currentPage <= 0}
+          title="Previous page"
+        >
+          <ChevronUp className="h-4 w-4" />
+        </ToolbarBtn>
+        <div className="flex items-center gap-1 px-1 text-xs tabular-nums text-muted-foreground">
+          <input
+            type="text"
+            value={pageInput || String(currentPage + 1)}
+            onChange={(e) => setPageInput(e.target.value.replace(/[^\d]/g, ""))}
+            onFocus={(e) => {
+              setPageInput(String(currentPage + 1));
+              e.currentTarget.select();
+            }}
+            onBlur={() => setPageInput("")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const n = parseInt(pageInput, 10);
+                if (!Number.isNaN(n)) goToPage(n - 1);
+                setPageInput("");
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            className="w-10 rounded border border-border bg-background px-1 py-0.5 text-center text-xs text-foreground outline-none focus:border-primary"
+            disabled={!doc}
+          />
+          <span>/ {pageCount || "—"}</span>
+        </div>
+        <ToolbarBtn
+          onClick={() => goToPage(currentPage + 1)}
+          disabled={currentPage >= pageCount - 1}
+          title="Next page"
+        >
+          <ChevronDown className="h-4 w-4" />
+        </ToolbarBtn>
+        <div className="mx-1 h-6 w-px bg-border" />
+        <ToolbarBtn onClick={openFind} title="Find (⌘F)">
+          <Search className="h-4 w-4" />
         </ToolbarBtn>
         <div className="mx-1 h-6 w-px bg-border" />
         <ToolbarBtn onClick={() => setZoom(zoom - 0.1)} title="Zoom out">
