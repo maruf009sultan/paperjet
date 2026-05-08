@@ -298,6 +298,7 @@ function RenderedAnnotation({
     top: `${a.y * 100}%`,
     width: `${a.w * 100}%`,
     height: `${a.h * 100}%`,
+    opacity: a.opacity ?? 1,
   };
 
   return (
@@ -396,6 +397,7 @@ function Inner({
       fontWeight: a.bold ? 700 : 400,
       fontStyle: a.italic ? "italic" : "normal",
       fontFamily: a.fontFamily || "Helvetica, sans-serif",
+      textAlign: (a.align || "left") as React.CSSProperties["textAlign"],
     };
     if (editing) {
       return (
