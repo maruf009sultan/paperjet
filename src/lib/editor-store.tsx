@@ -26,6 +26,8 @@ type Action =
   | { type: "ADD_ANNOT"; annotation: Annotation }
   | { type: "UPDATE_ANNOT"; id: string; patch: Partial<Annotation> }
   | { type: "DELETE_ANNOT"; id: string }
+  | { type: "REORDER_ANNOT"; id: string; dir: "front" | "back" | "forward" | "backward" }
+  | { type: "ADD_ANNOTS"; annotations: Annotation[]; selectId?: string }
   | { type: "REPLACE_PAGES"; pages: PdfDoc["pages"] }
   | { type: "ROTATE_PAGE"; pageId: string; delta: 90 | -90 }
   | { type: "DELETE_PAGE"; pageId: string }
@@ -107,6 +109,30 @@ function reducer(state: State, action: Action): State {
           annotations: s.doc!.annotations.filter((a) => a.id !== action.id),
         },
         selectedId: null,
+      };
+    }
+    case "REORDER_ANNOT": {
+      if (!state.doc) return state;
+      const list = [...state.doc.annotations];
+      const idx = list.findIndex((a) => a.id === action.id);
+      if (idx === -1) return state;
+      const s = snapshot(state);
+      const [item] = list.splice(idx, 1);
+      let newIdx = idx;
+      if (action.dir === "front") newIdx = list.length;
+      else if (action.dir === "back") newIdx = 0;
+      else if (action.dir === "forward") newIdx = Math.min(list.length, idx + 1);
+      else newIdx = Math.max(0, idx - 1);
+      list.splice(newIdx, 0, item);
+      return { ...s, doc: { ...s.doc!, annotations: list } };
+    }
+    case "ADD_ANNOTS": {
+      if (!state.doc) return state;
+      const s = snapshot(state);
+      return {
+        ...s,
+        doc: { ...s.doc!, annotations: [...s.doc!.annotations, ...action.annotations] },
+        selectedId: action.selectId ?? s.selectedId,
       };
     }
     case "REPLACE_PAGES": {
@@ -229,6 +255,10 @@ export function useEditorActions() {
       update: (id: string, patch: Partial<Annotation>) =>
         dispatch({ type: "UPDATE_ANNOT", id, patch }),
       remove: (id: string) => dispatch({ type: "DELETE_ANNOT", id }),
+      reorder: (id: string, dir: "front" | "back" | "forward" | "backward") =>
+        dispatch({ type: "REORDER_ANNOT", id, dir }),
+      addMany: (annotations: Annotation[], selectId?: string) =>
+        dispatch({ type: "ADD_ANNOTS", annotations, selectId }),
       replacePages: (pages: PdfDoc["pages"]) => dispatch({ type: "REPLACE_PAGES", pages }),
       rotatePage: (pageId: string, delta: 90 | -90) =>
         dispatch({ type: "ROTATE_PAGE", pageId, delta }),

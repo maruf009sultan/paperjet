@@ -70,10 +70,26 @@ export function blankPageSize(): { width: number; height: number } {
 
 export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
   const out = await PDFDocument.create();
-  const helv = await out.embedFont(StandardFonts.Helvetica);
-  const helvBold = await out.embedFont(StandardFonts.HelveticaBold);
-  const helvObl = await out.embedFont(StandardFonts.HelveticaOblique);
-  const helvBoldObl = await out.embedFont(StandardFonts.HelveticaBoldOblique);
+  const fontMap = {
+    Helvetica: {
+      regular: await out.embedFont(StandardFonts.Helvetica),
+      bold: await out.embedFont(StandardFonts.HelveticaBold),
+      italic: await out.embedFont(StandardFonts.HelveticaOblique),
+      boldItalic: await out.embedFont(StandardFonts.HelveticaBoldOblique),
+    },
+    Times: {
+      regular: await out.embedFont(StandardFonts.TimesRoman),
+      bold: await out.embedFont(StandardFonts.TimesRomanBold),
+      italic: await out.embedFont(StandardFonts.TimesRomanItalic),
+      boldItalic: await out.embedFont(StandardFonts.TimesRomanBoldItalic),
+    },
+    Courier: {
+      regular: await out.embedFont(StandardFonts.Courier),
+      bold: await out.embedFont(StandardFonts.CourierBold),
+      italic: await out.embedFont(StandardFonts.CourierOblique),
+      boldItalic: await out.embedFont(StandardFonts.CourierBoldOblique),
+    },
+  } as const;
 
   // Lazily load each unique source PDF and copy pages from it in order.
   const sourceDocs = new Map<string, any>();
@@ -116,10 +132,7 @@ export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
     const annots = doc.annotations.filter((a) => a.pageIndex === pageIdx);
     for (const a of annots) {
       await drawAnnotation(a, page, pw, ph, {
-        helv,
-        helvBold,
-        helvObl,
-        helvBoldObl,
+        fontMap,
         embedImage,
       });
     }
@@ -199,18 +212,41 @@ async function drawAnnotation(
   }
   if (a.type === "text") {
     const c = hexToRgb(a.color || "#111827");
-    const font = a.bold && a.italic
-      ? fonts.helvBoldObl
-      : a.bold
-      ? fonts.helvBold
-      : a.italic
-      ? fonts.helvObl
-      : fonts.helv;
-    const lines = a.text.split("\n");
+    const family = (a.fontFamily as keyof typeof fonts.fontMap) in fonts.fontMap
+      ? (a.fontFamily as keyof typeof fonts.fontMap)
+      : "Helvetica";
+    const variant =
+      a.bold && a.italic ? "boldItalic" : a.bold ? "bold" : a.italic ? "italic" : "regular";
+    const font = fonts.fontMap[family][variant];
+    const align = a.align || "left";
     const lineHeight = a.fontSize * 1.25;
-    lines.forEach((line, i) => {
+    // Word-wrap each input line to box width
+    const wrapped: string[] = [];
+    for (const raw of a.text.split("\n")) {
+      if (!raw) {
+        wrapped.push("");
+        continue;
+      }
+      const words = raw.split(/(\s+)/); // keep spaces
+      let line = "";
+      for (const tok of words) {
+        const test = line + tok;
+        if (font.widthOfTextAtSize(test, a.fontSize) > w && line.trim()) {
+          wrapped.push(line.replace(/\s+$/, ""));
+          line = tok.replace(/^\s+/, "");
+        } else {
+          line = test;
+        }
+      }
+      wrapped.push(line);
+    }
+    wrapped.forEach((line, i) => {
+      const lineW = font.widthOfTextAtSize(line, a.fontSize);
+      let lx = x;
+      if (align === "center") lx = x + (w - lineW) / 2;
+      else if (align === "right") lx = x + (w - lineW);
       page.drawText(line, {
-        x,
+        x: lx,
         y: ph - yTop - a.fontSize - i * lineHeight,
         size: a.fontSize,
         font,

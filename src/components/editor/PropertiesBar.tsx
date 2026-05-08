@@ -1,5 +1,17 @@
 import { useEditor, useEditorActions } from "@/lib/editor-store";
-import { Trash2, Bold, Italic } from "lucide-react";
+import {
+  Trash2,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  BringToFront,
+  SendToBack,
+  Copy,
+} from "lucide-react";
+import { uid } from "@/lib/editor-store";
+import type { Annotation } from "@/lib/types";
 
 const palette = [
   "#111827",
@@ -15,13 +27,15 @@ const palette = [
 
 export function PropertiesBar() {
   const { tool, color, strokeWidth, fontSize, doc, selectedId } = useEditor();
-  const { setColor, setStroke, setFontSize, update, remove } = useEditorActions();
+  const { setColor, setStroke, setFontSize, update, remove, reorder, addMany } =
+    useEditorActions();
   const sel = doc?.annotations.find((a) => a.id === selectedId) || null;
 
   if (tool === "pages") return null;
 
   const showStroke = ["draw", "rect", "ellipse"].includes(tool) || sel?.type === "draw" || sel?.type === "rect" || sel?.type === "ellipse";
   const showFont = tool === "text" || sel?.type === "text";
+  const showOpacity = !!sel;
 
   return (
     <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-2.5 py-2 shadow-floating backdrop-blur">
@@ -69,6 +83,16 @@ export function PropertiesBar() {
         <>
           <div className="mx-1 h-6 w-px bg-border" />
           <div className="flex items-center gap-2 px-1">
+            <select
+              value={(sel as any)?.fontFamily || "Helvetica"}
+              onChange={(e) => sel && update(sel.id, { fontFamily: e.target.value } as any)}
+              className="h-7 rounded-md border border-border bg-background px-1 text-xs"
+              title="Font"
+            >
+              <option value="Helvetica">Helvetica</option>
+              <option value="Times">Times</option>
+              <option value="Courier">Courier</option>
+            </select>
             <input
               type="number"
               min={8}
@@ -97,6 +121,44 @@ export function PropertiesBar() {
             >
               <Italic className="h-3.5 w-3.5" />
             </button>
+            {(["left", "center", "right"] as const).map((al) => {
+              const Icon = al === "left" ? AlignLeft : al === "center" ? AlignCenter : AlignRight;
+              const active = ((sel as any)?.align || "left") === al;
+              return (
+                <button
+                  key={al}
+                  onClick={() => sel && update(sel.id, { align: al } as any)}
+                  className={`grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted ${
+                    active ? "bg-accent text-primary" : ""
+                  }`}
+                  title={`Align ${al}`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {showOpacity && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-xs font-medium text-muted-foreground">Opacity</span>
+            <input
+              type="range"
+              min={10}
+              max={100}
+              value={Math.round(((sel?.opacity ?? 1) as number) * 100)}
+              onChange={(e) =>
+                sel && update(sel.id, { opacity: Number(e.target.value) / 100 })
+              }
+              className="w-20 accent-[hsl(var(--primary))]"
+            />
+            <span className="w-8 text-xs tabular-nums text-muted-foreground">
+              {Math.round(((sel?.opacity ?? 1) as number) * 100)}%
+            </span>
           </div>
         </>
       )}
@@ -104,6 +166,30 @@ export function PropertiesBar() {
       {sel && (
         <>
           <div className="mx-1 h-6 w-px bg-border" />
+          <button
+            onClick={() => reorder(sel.id, "forward")}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            title="Bring forward"
+          >
+            <BringToFront className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => reorder(sel.id, "backward")}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            title="Send backward"
+          >
+            <SendToBack className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => {
+              const dup = { ...sel, id: uid(), x: Math.min(0.95, sel.x + 0.02), y: Math.min(0.95, sel.y + 0.02) } as Annotation;
+              addMany([dup], dup.id);
+            }}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            title="Duplicate (⌘D)"
+          >
+            <Copy className="h-4 w-4" />
+          </button>
           <button
             onClick={() => remove(sel.id)}
             className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
