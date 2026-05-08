@@ -27,6 +27,7 @@ export interface TextAnnotation extends BaseAnnotation {
   fontFamily: string;
   bold?: boolean;
   italic?: boolean;
+  align?: "left" | "center" | "right";
 }
 
 export interface HighlightAnnotation extends BaseAnnotation {
