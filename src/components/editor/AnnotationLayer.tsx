@@ -54,6 +54,22 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
       add(ann);
       return;
     }
+    if (tool === "note") {
+      const ann: Annotation = {
+        id: uid(),
+        type: "note",
+        pageIndex,
+        x: Math.min(0.97, p.x),
+        y: Math.min(0.97, p.y),
+        w: 0.025,
+        h: 0.025,
+        color: "#facc15",
+        body: "",
+        createdAt: Date.now(),
+      };
+      add(ann);
+      return;
+    }
     if (tool === "image" || tool === "signature") {
       const input = document.createElement("input");
       input.type = "file";
