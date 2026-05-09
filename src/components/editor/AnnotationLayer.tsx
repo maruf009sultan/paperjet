@@ -19,6 +19,7 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
     curY: number;
     points?: { x: number; y: number }[];
   } | null>(null);
+  const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
 
   const annots = (doc?.annotations || []).filter((a) => a.pageIndex === pageIndex);
 
@@ -180,6 +181,39 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
           color,
           strokeWidth,
         });
+      } else if (tool === "link") {
+        const url = window.prompt("Link URL", "https://");
+        if (url && /^[a-z]+:\/\//i.test(url)) {
+          add({
+            id: uid(),
+            type: "link",
+            pageIndex,
+            x: minX,
+            y: minY,
+            w,
+            h,
+            color: "#3b82f6",
+            url,
+          });
+        }
+      } else if (tool === "line") {
+        // Direction: 1 = TL→BR, -1 = TR→BL based on drag deltas
+        const dx = drag.curX - drag.startX;
+        const dy = drag.curY - drag.startY;
+        const dir: 1 | -1 = dx * dy >= 0 ? 1 : -1;
+        add({
+          id: uid(),
+          type: "line",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w,
+          h,
+          color,
+          strokeWidth,
+          arrow: false,
+          dir,
+        });
       }
     }
     setDrag(null);
@@ -233,8 +267,38 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
           selected={selectedId === a.id}
           onSelect={() => select(a.id)}
           onUpdate={(patch) => update(a.id, patch)}
+          siblings={annots}
+          onGuidesChange={setGuides}
         />
       ))}
+      {(guides.v.length > 0 || guides.h.length > 0) && (
+        <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+          {guides.v.map((vx, i) => (
+            <line
+              key={`v${i}`}
+              x1={`${vx * 100}%`}
+              x2={`${vx * 100}%`}
+              y1="0"
+              y2="100%"
+              stroke="hsl(var(--primary))"
+              strokeDasharray="4 3"
+              strokeWidth={1}
+            />
+          ))}
+          {guides.h.map((hy, i) => (
+            <line
+              key={`h${i}`}
+              x1="0"
+              x2="100%"
+              y1={`${hy * 100}%`}
+              y2={`${hy * 100}%`}
+              stroke="hsl(var(--primary))"
+              strokeDasharray="4 3"
+              strokeWidth={1}
+            />
+          ))}
+        </svg>
+      )}
       {drag && tool !== "draw" && (
         <div
           className="pointer-events-none absolute border-2 border-primary"
@@ -246,6 +310,7 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
             background:
               tool === "highlight" ? "hsl(48 96% 65% / 0.35)" : "transparent",
             borderRadius: tool === "ellipse" ? "9999px" : "2px",
+            borderStyle: tool === "link" ? "dashed" : "solid",
           }}
         />
       )}
@@ -272,6 +337,8 @@ function RenderedAnnotation({
   selected,
   onSelect,
   onUpdate,
+  siblings,
+  onGuidesChange,
 }: {
   a: Annotation;
   width: number;
@@ -279,6 +346,8 @@ function RenderedAnnotation({
   selected: boolean;
   onSelect: () => void;
   onUpdate: (patch: Partial<Annotation>) => void;
+  siblings: Annotation[];
+  onGuidesChange: (g: { v: number[]; h: number[] }) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
@@ -289,11 +358,46 @@ function RenderedAnnotation({
     const startClient = { x: e.clientX, y: e.clientY };
     const start = { x: a.x, y: a.y, w: a.w, h: a.h };
     const parent = ref.current!.parentElement!.getBoundingClientRect();
+    const others = siblings.filter((s) => s.id !== a.id);
+    const SNAP = 0.006;
     const move = (ev: PointerEvent) => {
       const dx = (ev.clientX - startClient.x) / parent.width;
       const dy = (ev.clientY - startClient.y) / parent.height;
       if (mode === "move") {
-        onUpdate({ x: clamp(start.x + dx, 0, 1 - a.w), y: clamp(start.y + dy, 0, 1 - a.h) });
+        let nx = clamp(start.x + dx, 0, 1 - a.w);
+        let ny = clamp(start.y + dy, 0, 1 - a.h);
+        const vGuides: number[] = [];
+        const hGuides: number[] = [];
+        // Snap horizontal (X) edges/centers
+        const myXs = [nx, nx + a.w / 2, nx + a.w];
+        for (const s of others) {
+          for (const sx of [s.x, s.x + s.w / 2, s.x + s.w]) {
+            for (let i = 0; i < myXs.length; i++) {
+              if (Math.abs(myXs[i] - sx) < SNAP) {
+                const offset = i === 0 ? 0 : i === 1 ? a.w / 2 : a.w;
+                nx = sx - offset;
+                vGuides.push(sx);
+              }
+            }
+          }
+        }
+        const myYs = [ny, ny + a.h / 2, ny + a.h];
+        for (const s of others) {
+          for (const sy of [s.y, s.y + s.h / 2, s.y + s.h]) {
+            for (let i = 0; i < myYs.length; i++) {
+              if (Math.abs(myYs[i] - sy) < SNAP) {
+                const offset = i === 0 ? 0 : i === 1 ? a.h / 2 : a.h;
+                ny = sy - offset;
+                hGuides.push(sy);
+              }
+            }
+          }
+        }
+        onGuidesChange({
+          v: Array.from(new Set(vGuides)),
+          h: Array.from(new Set(hGuides)),
+        });
+        onUpdate({ x: nx, y: ny });
       } else {
         onUpdate({
           w: Math.max(0.02, start.w + dx),
@@ -304,6 +408,7 @@ function RenderedAnnotation({
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      onGuidesChange({ v: [], h: [] });
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -405,6 +510,54 @@ function Inner({
   }
   if (a.type === "note") {
     return <NoteMarker a={a} onUpdate={onUpdate} />;
+  }
+  if (a.type === "line") {
+    const x1 = a.dir === 1 ? 0 : 100;
+    const x2 = a.dir === 1 ? 100 : 0;
+    const arrowId = `arrow-${a.id}`;
+    return (
+      <svg className="absolute inset-0 h-full w-full overflow-visible">
+        {a.arrow && (
+          <defs>
+            <marker id={arrowId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill={a.color} />
+            </marker>
+          </defs>
+        )}
+        <line
+          x1={`${x1}%`}
+          y1="0"
+          x2={`${x2}%`}
+          y2="100%"
+          stroke={a.color}
+          strokeWidth={a.strokeWidth}
+          strokeLinecap="round"
+          markerEnd={a.arrow ? `url(#${arrowId})` : undefined}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+  if (a.type === "link") {
+    return (
+      <a
+        href={a.url}
+        target="_blank"
+        rel="noreferrer"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          // Allow ⌘/Ctrl-click to open; otherwise let select happen
+          if (!(e.metaKey || e.ctrlKey)) e.preventDefault();
+        }}
+        title={a.url}
+        className="block h-full w-full border border-dashed text-[10px] text-primary"
+        style={{ borderColor: a.color || "#3b82f6", background: "hsl(217 91% 60% / 0.06)" }}
+      >
+        <span className="pointer-events-none absolute -top-4 left-0 max-w-full truncate rounded bg-primary px-1.5 py-0.5 text-[9px] font-medium text-primary-foreground">
+          {a.url}
+        </span>
+      </a>
+    );
   }
   if (a.type === "text") {
     const fontPx = (a.fontSize / 72) * (height * 1.0); // approximate; we scale by box height

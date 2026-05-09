@@ -90,6 +90,8 @@ export function Editor() {
         d: "draw",
         r: "rect",
         e: "ellipse",
+        l: "line",
+        k: "link",
         i: "image",
         s: "signature",
         n: "note",

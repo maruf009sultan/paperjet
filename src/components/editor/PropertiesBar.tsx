@@ -9,6 +9,8 @@ import {
   BringToFront,
   SendToBack,
   Copy,
+  ArrowRight,
+  Link2,
 } from "lucide-react";
 import { uid } from "@/lib/editor-store";
 import type { Annotation } from "@/lib/types";
@@ -33,9 +35,16 @@ export function PropertiesBar() {
 
   if (tool === "pages") return null;
 
-  const showStroke = ["draw", "rect", "ellipse"].includes(tool) || sel?.type === "draw" || sel?.type === "rect" || sel?.type === "ellipse";
+  const showStroke =
+    ["draw", "rect", "ellipse", "line"].includes(tool) ||
+    sel?.type === "draw" ||
+    sel?.type === "rect" ||
+    sel?.type === "ellipse" ||
+    sel?.type === "line";
   const showFont = tool === "text" || sel?.type === "text";
   const showOpacity = !!sel;
+  const showArrow = sel?.type === "line";
+  const showLink = sel?.type === "link";
 
   return (
     <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-2.5 py-2 shadow-floating backdrop-blur">
@@ -159,6 +168,38 @@ export function PropertiesBar() {
             <span className="w-8 text-xs tabular-nums text-muted-foreground">
               {Math.round(((sel?.opacity ?? 1) as number) * 100)}%
             </span>
+          </div>
+        </>
+      )}
+
+      {showArrow && sel && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <button
+            onClick={() => update(sel.id, { arrow: !(sel as any).arrow } as any)}
+            className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium ${
+              (sel as any).arrow ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+            title="Toggle arrowhead"
+          >
+            <ArrowRight className="h-3.5 w-3.5" />
+            Arrow
+          </button>
+        </>
+      )}
+
+      {showLink && sel && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="url"
+              value={(sel as any).url || ""}
+              onChange={(e) => update(sel.id, { url: e.target.value } as any)}
+              placeholder="https://"
+              className="w-56 rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+            />
           </div>
         </>
       )}
