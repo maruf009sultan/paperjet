@@ -91,6 +91,7 @@ export function Editor() {
         e: "ellipse",
         i: "image",
         s: "signature",
+        n: "note",
         p: "pages",
       };
       // Don't treat as tool shortcut if a modifier is held (lets Ctrl+D / Ctrl+V work cleanly above)
