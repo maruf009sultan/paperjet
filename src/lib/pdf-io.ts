@@ -1,4 +1,12 @@
-import { PDFDocument, StandardFonts, degrees, rgb, PageSizes } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  degrees,
+  rgb,
+  PageSizes,
+  PDFName,
+  PDFArray,
+} from "pdf-lib";
 import { pdfjsLib } from "./pdf-worker";
 import type { PdfDoc, Annotation } from "./types";
 import { uid } from "./editor-store";
@@ -136,6 +144,30 @@ export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
         embedImage,
       });
     }
+    // Attach interactive link annotations to the page's /Annots array
+    const linkAnns = annots.filter((a) => a.type === "link") as Extract<Annotation, { type: "link" }>[];
+    if (linkAnns.length) {
+      const ctx = page.doc.context;
+      const existing =
+        (page.node.lookup(PDFName.of("Annots"), PDFArray) as PDFArray | undefined) ??
+        ctx.obj([]);
+      for (const a of linkAnns) {
+        const x = a.x * pw;
+        const yTop = a.y * ph;
+        const w = a.w * pw;
+        const h = a.h * ph;
+        const yBottom = ph - yTop - h;
+        const linkDict = ctx.obj({
+          Type: "Annot",
+          Subtype: "Link",
+          Rect: [x, yBottom, x + w, yBottom + h],
+          Border: [0, 0, 0],
+          A: { Type: "Action", S: "URI", URI: a.url },
+        });
+        existing.push(ctx.register(linkDict));
+      }
+      page.node.set(PDFName.of("Annots"), existing);
+    }
   }
 
   return await out.save();
@@ -208,6 +240,48 @@ async function drawAnnotation(
         opacity,
       });
     }
+    return;
+  }
+  if (a.type === "line") {
+    const c = hexToRgb(a.color || "#111827");
+    // Map normalized box → pdf coords. dir 1 → top-left to bottom-right, -1 → top-right to bottom-left.
+    const sx = a.dir === 1 ? x : x + w;
+    const sy = ph - yTop; // top
+    const ex = a.dir === 1 ? x + w : x;
+    const ey = ph - yTop - h; // bottom
+    page.drawLine({
+      start: { x: sx, y: sy },
+      end: { x: ex, y: ey },
+      thickness: a.strokeWidth,
+      color: rgb(c.r, c.g, c.b),
+      opacity,
+    });
+    if (a.arrow) {
+      // Simple arrowhead at the end point
+      const dx = ex - sx;
+      const dy = ey - sy;
+      const len = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const head = Math.max(6, a.strokeWidth * 3);
+      const left = { x: ex - ux * head - uy * head * 0.5, y: ey - uy * head + ux * head * 0.5 };
+      const right = { x: ex - ux * head + uy * head * 0.5, y: ey - uy * head - ux * head * 0.5 };
+      page.drawLine({ start: { x: ex, y: ey }, end: left, thickness: a.strokeWidth, color: rgb(c.r, c.g, c.b), opacity });
+      page.drawLine({ start: { x: ex, y: ey }, end: right, thickness: a.strokeWidth, color: rgb(c.r, c.g, c.b), opacity });
+    }
+    return;
+  }
+  if (a.type === "link") {
+    // Visible underline so the link region is discoverable on print; the
+    // interactive /Link annotation is attached separately in exportPdf.
+    const c = hexToRgb(a.color || "#3b82f6");
+    page.drawLine({
+      start: { x, y: yBottom },
+      end: { x: x + w, y: yBottom },
+      thickness: 0.75,
+      color: rgb(c.r, c.g, c.b),
+      opacity: opacity * 0.6,
+    });
     return;
   }
   if (a.type === "text") {
