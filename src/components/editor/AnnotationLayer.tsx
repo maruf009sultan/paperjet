@@ -447,3 +447,56 @@ function Inner({
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }
+
+function NoteMarker({
+  a,
+  onUpdate,
+}: {
+  a: Extract<Annotation, { type: "note" }>;
+  onUpdate: (patch: Partial<Annotation>) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative h-full w-full">
+      <button
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((o) => !o);
+        }}
+        className="grid h-full w-full place-items-center rounded-sm shadow-soft"
+        style={{ background: a.color || "#facc15" }}
+        title={a.body || "Note"}
+      >
+        <svg viewBox="0 0 16 16" className="h-3/4 w-3/4 text-foreground/80">
+          <path
+            fill="currentColor"
+            d="M3 3h10v8H7l-3 3v-3H3z"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute left-full top-0 z-30 ml-2 w-56 rounded-lg border border-border bg-surface p-2 shadow-floating"
+        >
+          <textarea
+            autoFocus
+            value={a.body}
+            onChange={(e) => onUpdate({ body: e.target.value } as any)}
+            placeholder="Write a comment…"
+            className="h-24 w-full resize-none rounded-md border border-border bg-background p-2 text-xs outline-none focus:border-primary"
+          />
+          <div className="mt-1 flex justify-end">
+            <button
+              onClick={() => setOpen(false)}
+              className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
