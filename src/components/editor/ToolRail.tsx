@@ -9,6 +9,8 @@ import {
   Signature,
   Layers,
   MessageSquare,
+  ArrowUpRight,
+  Link2,
 } from "lucide-react";
 import type { Tool } from "@/lib/types";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -21,6 +23,8 @@ const tools: { id: Tool; label: string; icon: React.ElementType; shortcut: strin
   { id: "draw", label: "Draw", icon: Pen, shortcut: "D" },
   { id: "rect", label: "Rectangle", icon: Square, shortcut: "R" },
   { id: "ellipse", label: "Ellipse", icon: Circle, shortcut: "E" },
+  { id: "line", label: "Line / Arrow", icon: ArrowUpRight, shortcut: "L" },
+  { id: "link", label: "Link", icon: Link2, shortcut: "K" },
   { id: "image", label: "Image", icon: ImageIcon, shortcut: "I" },
   { id: "signature", label: "Sign", icon: Signature, shortcut: "S" },
   { id: "note", label: "Note", icon: MessageSquare, shortcut: "N" },
