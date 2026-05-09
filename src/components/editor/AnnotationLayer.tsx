@@ -403,6 +403,9 @@ function Inner({
   if (a.type === "image" || a.type === "signature") {
     return <img src={a.dataUrl} alt="" draggable={false} className="h-full w-full object-contain" />;
   }
+  if (a.type === "note") {
+    return <NoteMarker a={a} onUpdate={onUpdate} />;
+  }
   if (a.type === "text") {
     const fontPx = (a.fontSize / 72) * (height * 1.0); // approximate; we scale by box height
     const realFont = a.fontSize * (height / 792); // 792 = letter height; reasonable approx
