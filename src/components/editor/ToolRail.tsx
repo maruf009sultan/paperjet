@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Signature,
   Layers,
+  MessageSquare,
 } from "lucide-react";
 import type { Tool } from "@/lib/types";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -22,6 +23,7 @@ const tools: { id: Tool; label: string; icon: React.ElementType; shortcut: strin
   { id: "ellipse", label: "Ellipse", icon: Circle, shortcut: "E" },
   { id: "image", label: "Image", icon: ImageIcon, shortcut: "I" },
   { id: "signature", label: "Sign", icon: Signature, shortcut: "S" },
+  { id: "note", label: "Note", icon: MessageSquare, shortcut: "N" },
   { id: "pages", label: "Pages", icon: Layers, shortcut: "P" },
 ];
 
