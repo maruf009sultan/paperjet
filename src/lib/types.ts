@@ -6,7 +6,9 @@ export type AnnotationType =
   | "ellipse"
   | "image"
   | "signature"
-  | "note";
+  | "note"
+  | "line"
+  | "link";
 
 export interface BaseAnnotation {
   id: string;
@@ -60,13 +62,29 @@ export interface NoteAnnotation extends BaseAnnotation {
   createdAt: number;
 }
 
+export interface LineAnnotation extends BaseAnnotation {
+  type: "line";
+  strokeWidth: number;
+  arrow?: boolean;
+  // Direction of the diagonal inside the bounding box: 1 = top-left → bottom-right, -1 = top-right → bottom-left
+  dir: 1 | -1;
+}
+
+export interface LinkAnnotation extends BaseAnnotation {
+  type: "link";
+  url: string;
+  label?: string;
+}
+
 export type Annotation =
   | TextAnnotation
   | HighlightAnnotation
   | DrawAnnotation
   | ShapeAnnotation
   | ImageAnnotation
-  | NoteAnnotation;
+  | NoteAnnotation
+  | LineAnnotation
+  | LinkAnnotation;
 
 export interface PageMeta {
   id: string;
@@ -96,4 +114,6 @@ export type Tool =
   | "image"
   | "signature"
   | "note"
+  | "line"
+  | "link"
   | "pages";
