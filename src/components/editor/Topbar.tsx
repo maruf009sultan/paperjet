@@ -10,6 +10,7 @@ import {
   ChevronUp,
   ChevronDown,
   Search,
+  PanelRight,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -34,6 +35,10 @@ export function Topbar() {
 
   const openFind = () => {
     window.dispatchEvent(new CustomEvent("editor:open-find"));
+  };
+
+  const togglePanel = () => {
+    window.dispatchEvent(new CustomEvent("editor:toggle-panel"));
   };
 
   const handleExport = async () => {
@@ -116,6 +121,9 @@ export function Topbar() {
         <div className="mx-1 h-6 w-px bg-border" />
         <ToolbarBtn onClick={openFind} title="Find (⌘F)">
           <Search className="h-4 w-4" />
+        </ToolbarBtn>
+        <ToolbarBtn onClick={togglePanel} title="Notes & outline">
+          <PanelRight className="h-4 w-4" />
         </ToolbarBtn>
         <div className="mx-1 h-6 w-px bg-border" />
         <ToolbarBtn onClick={() => setZoom(zoom - 0.1)} title="Zoom out">

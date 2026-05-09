@@ -261,6 +261,51 @@ async function drawAnnotation(
     page.drawImage(img, { x, y: yBottom, width: w, height: h, opacity });
     return;
   }
+  if (a.type === "note") {
+    const c = hexToRgb(a.color || "#facc15");
+    // Marker square
+    page.drawRectangle({
+      x,
+      y: yBottom,
+      width: w,
+      height: h,
+      color: rgb(c.r, c.g, c.b),
+      borderColor: rgb(0.4, 0.3, 0),
+      borderWidth: 0.5,
+      opacity,
+    });
+    // Body label (truncated, beneath the marker)
+    if (a.body && a.body.trim()) {
+      const font = fonts.fontMap.Helvetica.regular;
+      const size = 8;
+      const maxW = Math.min(pw - x - 4, 180);
+      const words = a.body.replace(/\s+/g, " ").trim().split(" ");
+      const lines: string[] = [];
+      let line = "";
+      for (const wd of words) {
+        const t = line ? line + " " + wd : wd;
+        if (font.widthOfTextAtSize(t, size) > maxW && line) {
+          lines.push(line);
+          line = wd;
+        } else {
+          line = t;
+        }
+        if (lines.length >= 4) break;
+      }
+      if (line && lines.length < 5) lines.push(line);
+      lines.forEach((l, i) => {
+        page.drawText(l, {
+          x: x + w + 3,
+          y: yBottom + h - size - i * (size + 1),
+          size,
+          font,
+          color: rgb(0.1, 0.1, 0.1),
+          opacity,
+        });
+      });
+    }
+    return;
+  }
 }
 
 export function downloadBytes(bytes: Uint8Array, fileName: string) {

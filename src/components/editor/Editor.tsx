@@ -3,6 +3,7 @@ import { Topbar } from "./Topbar";
 import { ToolRail } from "./ToolRail";
 import { PageTray } from "./PageTray";
 import { EditorCanvas } from "./EditorCanvas";
+import { InfoPanel } from "./InfoPanel";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
 import { uid } from "@/lib/editor-store";
 import type { Annotation } from "@/lib/types";
@@ -91,6 +92,7 @@ export function Editor() {
         e: "ellipse",
         i: "image",
         s: "signature",
+        n: "note",
         p: "pages",
       };
       // Don't treat as tool shortcut if a modifier is held (lets Ctrl+D / Ctrl+V work cleanly above)
@@ -111,6 +113,7 @@ export function Editor() {
         {tool === "pages" && <PageTray />}
         {tool !== "pages" && <PageTray />}
         <EditorCanvas />
+        <InfoPanel />
       </div>
     </div>
   );

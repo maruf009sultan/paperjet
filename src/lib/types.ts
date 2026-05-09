@@ -5,7 +5,8 @@ export type AnnotationType =
   | "rect"
   | "ellipse"
   | "image"
-  | "signature";
+  | "signature"
+  | "note";
 
 export interface BaseAnnotation {
   id: string;
@@ -52,12 +53,20 @@ export interface ImageAnnotation extends BaseAnnotation {
   dataUrl: string; // png/jpg data url
 }
 
+export interface NoteAnnotation extends BaseAnnotation {
+  type: "note";
+  body: string;
+  author?: string;
+  createdAt: number;
+}
+
 export type Annotation =
   | TextAnnotation
   | HighlightAnnotation
   | DrawAnnotation
   | ShapeAnnotation
-  | ImageAnnotation;
+  | ImageAnnotation
+  | NoteAnnotation;
 
 export interface PageMeta {
   id: string;
@@ -86,4 +95,5 @@ export type Tool =
   | "ellipse"
   | "image"
   | "signature"
+  | "note"
   | "pages";
