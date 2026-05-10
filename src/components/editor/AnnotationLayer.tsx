@@ -443,6 +443,8 @@ function RenderedAnnotation({
     width: `${a.w * 100}%`,
     height: `${a.h * 100}%`,
     opacity: a.opacity ?? 1,
+    transform: a.rotation ? `rotate(${a.rotation}deg)` : undefined,
+    transformOrigin: "center center",
   };
 
   return (
