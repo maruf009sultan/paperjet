@@ -207,6 +207,56 @@ export function PropertiesBar() {
         </>
       )}
 
+      {showStamp && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <select
+              value={sel?.type === "stamp" ? sel.preset : "approved"}
+              onChange={(e) => {
+                const preset = e.target.value as keyof typeof STAMP_PRESETS;
+                const s = stampStyle(preset);
+                if (sel?.type === "stamp") {
+                  update(sel.id, { preset, label: s.label, color: s.color, rotation: s.rotation } as any);
+                }
+              }}
+              className="h-7 rounded-md border border-border bg-background px-1 text-xs"
+              title="Stamp preset"
+            >
+              {Object.entries(STAMP_PRESETS).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+            </select>
+            {sel?.type === "stamp" && (
+              <>
+                <input
+                  type="text"
+                  value={sel.label}
+                  onChange={(e) => update(sel.id, { label: e.target.value, preset: "custom" } as any)}
+                  className="w-32 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  placeholder="Label"
+                />
+                <button
+                  onClick={() =>
+                    update(sel.id, {
+                      showDate: !sel.showDate,
+                      dateText: sel.dateText || todayStr(),
+                    } as any)
+                  }
+                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium ${
+                    sel.showDate ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                  title="Toggle date"
+                >
+                  <Calendar className="h-3.5 w-3.5" />
+                  Date
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
       {sel && (
         <>
           <div className="mx-1 h-6 w-px bg-border" />
