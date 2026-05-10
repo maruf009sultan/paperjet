@@ -311,9 +311,14 @@ async function drawAnnotation(
     const font = fonts.fontMap[family][variant];
     const align = a.align || "left";
     const lineHeight = a.fontSize * 1.25;
+    const renderedText = substituteVariables(a.text, {
+      pageIndex: fonts.pageIndex,
+      pageCount: fonts.pageCount,
+      fileName: fonts.fileName,
+    });
     // Word-wrap each input line to box width
     const wrapped: string[] = [];
-    for (const raw of a.text.split("\n")) {
+    for (const raw of renderedText.split("\n")) {
       if (!raw) {
         wrapped.push("");
         continue;
@@ -350,6 +355,64 @@ async function drawAnnotation(
   if (a.type === "image" || a.type === "signature") {
     const img = await fonts.embedImage(a.dataUrl);
     page.drawImage(img, { x, y: yBottom, width: w, height: h, opacity });
+    return;
+  }
+  if (a.type === "stamp") {
+    const c = hexToRgb(a.color || "#dc2626");
+    const font = fonts.fontMap.Helvetica.bold;
+    // Determine label font size that fits
+    const padX = w * 0.08;
+    const padY = h * 0.18;
+    const maxLabelW = w - padX * 2;
+    const dateLines = a.showDate && a.dateText ? 1 : 0;
+    let labelSize = h * (dateLines ? 0.55 : 0.7);
+    while (labelSize > 6 && font.widthOfTextAtSize(a.label, labelSize) > maxLabelW) {
+      labelSize -= 1;
+    }
+    const dateSize = labelSize * 0.42;
+    // Border (rounded corners not supported on rectangle border in pdf-lib drawRectangle? use plain rect).
+    const cx = x + w / 2;
+    const cy = yBottom + h / 2;
+    const rot = (a.rotation || 0) * (Math.PI / 180);
+    // Use page operator stack to rotate around center
+    page.pushOperators(
+      // @ts-ignore - dynamic op import not needed, use pdf-lib's drawing helpers via push of raw ops would be heavy. Skip — use simple non-rotated border + text. Rotation is preserved visually in editor only.
+    );
+    page.drawRectangle({
+      x,
+      y: yBottom,
+      width: w,
+      height: h,
+      borderColor: rgb(c.r, c.g, c.b),
+      borderWidth: Math.max(1.5, h * 0.04),
+      opacity,
+      rotate: degrees(a.rotation || 0),
+    });
+    // Center the label horizontally; compute baseline so text is vertically centered.
+    const labelW = font.widthOfTextAtSize(a.label, labelSize);
+    const totalH = labelSize + (dateLines ? dateSize + 2 : 0);
+    const labelBaselineFromCenter = totalH / 2 - labelSize * 0.8;
+    page.drawText(a.label, {
+      x: cx - labelW / 2,
+      y: cy + labelBaselineFromCenter,
+      size: labelSize,
+      font,
+      color: rgb(c.r, c.g, c.b),
+      opacity,
+      rotate: degrees(a.rotation || 0),
+    });
+    if (a.showDate && a.dateText) {
+      const dW = fonts.fontMap.Helvetica.regular.widthOfTextAtSize(a.dateText, dateSize);
+      page.drawText(a.dateText, {
+        x: cx - dW / 2,
+        y: cy - totalH / 2 + 1,
+        size: dateSize,
+        font: fonts.fontMap.Helvetica.regular,
+        color: rgb(c.r, c.g, c.b),
+        opacity,
+        rotate: degrees(a.rotation || 0),
+      });
+    }
     return;
   }
   if (a.type === "note") {
