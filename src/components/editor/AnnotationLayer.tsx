@@ -536,6 +536,34 @@ function Inner({
   if (a.type === "note") {
     return <NoteMarker a={a} onUpdate={onUpdate} />;
   }
+  if (a.type === "stamp") {
+    return (
+      <div
+        className="grid h-full w-full place-items-center select-none"
+        style={{
+          border: `3px solid ${a.color}`,
+          borderRadius: 6,
+          color: a.color,
+          fontFamily: "Helvetica, sans-serif",
+          fontWeight: 800,
+          letterSpacing: "0.08em",
+          textTransform: "uppercase",
+          background: "transparent",
+          padding: "2% 4%",
+          lineHeight: 1.05,
+        }}
+      >
+        <div className="text-center" style={{ fontSize: `min(${Math.round(height * a.h * 0.5)}px, 4vw)` }}>
+          {a.label}
+          {a.showDate && a.dateText && (
+            <div style={{ fontSize: "0.45em", fontWeight: 600, letterSpacing: "0.05em", marginTop: 2 }}>
+              {a.dateText}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (a.type === "line") {
     const x1 = a.dir === 1 ? 0 : 100;
     const x2 = a.dir === 1 ? 100 : 0;
