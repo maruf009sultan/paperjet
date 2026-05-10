@@ -8,7 +8,8 @@ export type AnnotationType =
   | "signature"
   | "note"
   | "line"
-  | "link";
+  | "link"
+  | "stamp";
 
 export interface BaseAnnotation {
   id: string;
@@ -76,6 +77,25 @@ export interface LinkAnnotation extends BaseAnnotation {
   label?: string;
 }
 
+export type StampPreset =
+  | "approved"
+  | "rejected"
+  | "confidential"
+  | "draft"
+  | "reviewed"
+  | "paid"
+  | "void"
+  | "received"
+  | "custom";
+
+export interface StampAnnotation extends BaseAnnotation {
+  type: "stamp";
+  preset: StampPreset;
+  label: string; // visible text (e.g., "APPROVED" or custom)
+  showDate?: boolean;
+  dateText?: string; // pre-rendered date string at insert-time
+}
+
 export type Annotation =
   | TextAnnotation
   | HighlightAnnotation
@@ -84,7 +104,8 @@ export type Annotation =
   | ImageAnnotation
   | NoteAnnotation
   | LineAnnotation
-  | LinkAnnotation;
+  | LinkAnnotation
+  | StampAnnotation;
 
 export interface PageMeta {
   id: string;
@@ -116,4 +137,5 @@ export type Tool =
   | "note"
   | "line"
   | "link"
+  | "stamp"
   | "pages";

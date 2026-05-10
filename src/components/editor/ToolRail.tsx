@@ -11,6 +11,7 @@ import {
   MessageSquare,
   ArrowUpRight,
   Link2,
+  Stamp,
 } from "lucide-react";
 import type { Tool } from "@/lib/types";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -25,6 +26,7 @@ const tools: { id: Tool; label: string; icon: React.ElementType; shortcut: strin
   { id: "ellipse", label: "Ellipse", icon: Circle, shortcut: "E" },
   { id: "line", label: "Line / Arrow", icon: ArrowUpRight, shortcut: "L" },
   { id: "link", label: "Link", icon: Link2, shortcut: "K" },
+  { id: "stamp", label: "Stamp", icon: Stamp, shortcut: "M" },
   { id: "image", label: "Image", icon: ImageIcon, shortcut: "I" },
   { id: "signature", label: "Sign", icon: Signature, shortcut: "S" },
   { id: "note", label: "Note", icon: MessageSquare, shortcut: "N" },

@@ -95,6 +95,7 @@ export function Editor() {
         i: "image",
         s: "signature",
         n: "note",
+        m: "stamp",
         p: "pages",
       };
       // Don't treat as tool shortcut if a modifier is held (lets Ctrl+D / Ctrl+V work cleanly above)
