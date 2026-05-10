@@ -373,11 +373,6 @@ async function drawAnnotation(
     // Border (rounded corners not supported on rectangle border in pdf-lib drawRectangle? use plain rect).
     const cx = x + w / 2;
     const cy = yBottom + h / 2;
-    const rot = (a.rotation || 0) * (Math.PI / 180);
-    // Use page operator stack to rotate around center
-    page.pushOperators(
-      // @ts-ignore - dynamic op import not needed, use pdf-lib's drawing helpers via push of raw ops would be heavy. Skip — use simple non-rotated border + text. Rotation is preserved visually in editor only.
-    );
     page.drawRectangle({
       x,
       y: yBottom,
@@ -386,7 +381,6 @@ async function drawAnnotation(
       borderColor: rgb(c.r, c.g, c.b),
       borderWidth: Math.max(1.5, h * 0.04),
       opacity,
-      rotate: degrees(a.rotation || 0),
     });
     // Center the label horizontally; compute baseline so text is vertically centered.
     const labelW = font.widthOfTextAtSize(a.label, labelSize);
@@ -399,7 +393,6 @@ async function drawAnnotation(
       font,
       color: rgb(c.r, c.g, c.b),
       opacity,
-      rotate: degrees(a.rotation || 0),
     });
     if (a.showDate && a.dateText) {
       const dW = fonts.fontMap.Helvetica.regular.widthOfTextAtSize(a.dateText, dateSize);
@@ -410,7 +403,6 @@ async function drawAnnotation(
         font: fonts.fontMap.Helvetica.regular,
         color: rgb(c.r, c.g, c.b),
         opacity,
-        rotate: degrees(a.rotation || 0),
       });
     }
     return;
