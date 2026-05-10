@@ -10,6 +10,20 @@ import {
 import { pdfjsLib } from "./pdf-worker";
 import type { PdfDoc, Annotation } from "./types";
 import { uid } from "./editor-store";
+import { todayStr } from "./stamps";
+
+/** Replace {{page}}, {{pages}}, {{date}}, {{filename}} tokens in user text. */
+function substituteVariables(
+  text: string,
+  ctx: { pageIndex: number; pageCount: number; fileName: string },
+) {
+  return text
+    .replace(/\{\{\s*page\s*\}\}/gi, String(ctx.pageIndex + 1))
+    .replace(/\{\{\s*pages?\s*total\s*\}\}/gi, String(ctx.pageCount))
+    .replace(/\{\{\s*pages\s*\}\}/gi, String(ctx.pageCount))
+    .replace(/\{\{\s*date\s*\}\}/gi, todayStr())
+    .replace(/\{\{\s*filename\s*\}\}/gi, ctx.fileName.replace(/\.pdf$/i, ""));
+}
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const m = hex.replace("#", "");
@@ -142,6 +156,9 @@ export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
       await drawAnnotation(a, page, pw, ph, {
         fontMap,
         embedImage,
+        pageIndex: pageIdx,
+        pageCount: doc.pages.length,
+        fileName: doc.fileName,
       });
     }
     // Attach interactive link annotations to the page's /Annots array
