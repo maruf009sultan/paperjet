@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditor, useEditorActions, uid } from "@/lib/editor-store";
 import type { Annotation } from "@/lib/types";
+import { stampStyle, todayStr } from "@/lib/stamps";
 
 interface Props {
   pageIndex: number;
@@ -67,6 +68,28 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
         color: "#facc15",
         body: "",
         createdAt: Date.now(),
+      };
+      add(ann);
+      return;
+    }
+    if (tool === "stamp") {
+      const style = stampStyle("approved");
+      const w = 0.18;
+      const h = 0.06;
+      const ann: Annotation = {
+        id: uid(),
+        type: "stamp",
+        pageIndex,
+        x: Math.max(0, Math.min(1 - w, p.x - w / 2)),
+        y: Math.max(0, Math.min(1 - h, p.y - h / 2)),
+        w,
+        h,
+        color: style.color,
+        rotation: style.rotation,
+        preset: "approved",
+        label: style.label,
+        showDate: true,
+        dateText: todayStr(),
       };
       add(ann);
       return;
