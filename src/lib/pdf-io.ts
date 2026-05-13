@@ -450,6 +450,31 @@ async function drawAnnotation(
       pageCount: fonts.pageCount,
       fileName: fonts.fileName,
     });
+    // Rotated single-line text path (used by watermarks). Rotates around box center.
+    if (a.rotation) {
+      const lineW = font.widthOfTextAtSize(renderedText, a.fontSize);
+      const cx = x + w / 2;
+      const cy = yBottom + h / 2;
+      const rad = (a.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      // Anchor text so rotated baseline is centered on (cx, cy).
+      // Local offset from center to baseline-start: (-lineW/2, -fontSize*0.35)
+      const lx = -lineW / 2;
+      const ly = -a.fontSize * 0.35;
+      const tx = cx + lx * cos - ly * sin;
+      const ty = cy + lx * sin + ly * cos;
+      page.drawText(renderedText, {
+        x: tx,
+        y: ty,
+        size: a.fontSize,
+        font,
+        color: rgb(c.r, c.g, c.b),
+        opacity,
+        rotate: degrees(a.rotation),
+      });
+      return;
+    }
     // Word-wrap each input line to box width
     const wrapped: string[] = [];
     for (const raw of renderedText.split("\n")) {
