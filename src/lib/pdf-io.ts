@@ -274,6 +274,29 @@ async function drawAnnotation(
     });
     return;
   }
+  if (a.type === "redact") {
+    page.drawRectangle({
+      x,
+      y: yBottom,
+      width: w,
+      height: h,
+      color: rgb(0, 0, 0),
+      opacity: 1,
+    });
+    if (a.label && a.label.trim()) {
+      const font = fonts.fontMap.Helvetica.bold;
+      const size = Math.max(6, Math.min(h * 0.6, 14));
+      const lw = font.widthOfTextAtSize(a.label, size);
+      page.drawText(a.label, {
+        x: x + (w - lw) / 2,
+        y: yBottom + (h - size) / 2 + 1,
+        size,
+        font,
+        color: rgb(1, 1, 1),
+      });
+    }
+    return;
+  }
   if (a.type === "rect") {
     const c = hexToRgb(a.color || "#3b82f6");
     page.drawRectangle({
