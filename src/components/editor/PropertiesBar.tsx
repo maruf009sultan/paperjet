@@ -54,6 +54,7 @@ export function PropertiesBar() {
   const showFormText = sel?.type === "form-text";
   const showFormCheck = sel?.type === "form-check";
   const showMeasure = sel?.type === "measure";
+  const showRedact = sel?.type === "redact";
 
   return (
     <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-2.5 py-2 shadow-floating backdrop-blur">
@@ -379,6 +380,22 @@ export function PropertiesBar() {
               onChange={(e) => update(sel.id, { precision: Number(e.target.value) } as any)}
               className="w-12 rounded-md border border-border bg-background px-2 py-1 text-xs"
               title="Decimals"
+            />
+          </div>
+        </>
+      )}
+
+      {showRedact && sel && sel.type === "redact" && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Redact label</span>
+            <input
+              type="text"
+              value={sel.label || ""}
+              onChange={(e) => update(sel.id, { label: e.target.value } as any)}
+              placeholder="(optional)"
+              className="w-40 rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
             />
           </div>
         </>
