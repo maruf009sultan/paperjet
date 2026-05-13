@@ -12,7 +12,8 @@ export type AnnotationType =
   | "stamp"
   | "form-text"
   | "form-check"
-  | "measure";
+  | "measure"
+  | "redact";
 
 export interface BaseAnnotation {
   id: string;
@@ -127,6 +128,12 @@ export interface MeasureAnnotation extends BaseAnnotation {
   precision?: number; // decimals
 }
 
+export interface RedactAnnotation extends BaseAnnotation {
+  type: "redact";
+  // Optional overlay label rendered in white on top of the black box.
+  label?: string;
+}
+
 export type Annotation =
   | TextAnnotation
   | HighlightAnnotation
@@ -139,7 +146,8 @@ export type Annotation =
   | StampAnnotation
   | FormTextAnnotation
   | FormCheckAnnotation
-  | MeasureAnnotation;
+  | MeasureAnnotation
+  | RedactAnnotation;
 
 export interface PageMeta {
   id: string;
@@ -175,4 +183,5 @@ export type Tool =
   | "form-text"
   | "form-check"
   | "measure"
+  | "redact"
   | "pages";
