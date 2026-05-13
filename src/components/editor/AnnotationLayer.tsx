@@ -94,6 +94,24 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
       add(ann);
       return;
     }
+    if (tool === "form-check") {
+      const w = 0.025;
+      const h = (w * width) / height; // square in screen px
+      const idx = (doc?.annotations.filter((a) => a.type === "form-check").length || 0) + 1;
+      add({
+        id: uid(),
+        type: "form-check",
+        pageIndex,
+        x: Math.max(0, Math.min(1 - w, p.x - w / 2)),
+        y: Math.max(0, Math.min(1 - h, p.y - h / 2)),
+        w,
+        h,
+        name: `check_${idx}`,
+        checked: false,
+        color: "#111827",
+      });
+      return;
+    }
     if (tool === "image" || tool === "signature") {
       const input = document.createElement("input");
       input.type = "file";
@@ -236,6 +254,40 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
           strokeWidth,
           arrow: false,
           dir,
+        });
+      } else if (tool === "measure") {
+        const dx = drag.curX - drag.startX;
+        const dy = drag.curY - drag.startY;
+        const dir: 1 | -1 = dx * dy >= 0 ? 1 : -1;
+        add({
+          id: uid(),
+          type: "measure",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w,
+          h,
+          color: color || "#0ea5e9",
+          strokeWidth,
+          dir,
+          unit: "in",
+          scale: 1 / 72,
+          precision: 2,
+        });
+      } else if (tool === "form-text") {
+        const idx = (doc?.annotations.filter((a) => a.type === "form-text").length || 0) + 1;
+        add({
+          id: uid(),
+          type: "form-text",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w: Math.max(0.05, w),
+          h: Math.max(0.025, h),
+          name: `field_${idx}`,
+          defaultValue: "",
+          fontSize: 12,
+          color: "#111827",
         });
       }
     }
@@ -535,6 +587,88 @@ function Inner({
   }
   if (a.type === "note") {
     return <NoteMarker a={a} onUpdate={onUpdate} />;
+  }
+  if (a.type === "form-text") {
+    return (
+      <div className="relative h-full w-full">
+        <div
+          className="flex h-full w-full items-center rounded-sm border bg-[hsl(217_91%_60%/0.04)] px-1.5 text-foreground"
+          style={{
+            borderColor: a.color || "#3b82f6",
+            fontSize: `${Math.max(8, a.fontSize)}px`,
+            color: a.color || "#111827",
+          }}
+        >
+          {a.defaultValue || (
+            <span className="text-muted-foreground/70">{a.placeholder || a.name}</span>
+          )}
+        </div>
+        <span className="pointer-events-none absolute -top-4 left-0 max-w-full truncate rounded bg-primary px-1.5 py-0.5 text-[9px] font-medium text-primary-foreground">
+          {a.name}
+        </span>
+      </div>
+    );
+  }
+  if (a.type === "form-check") {
+    return (
+      <div
+        className="flex h-full w-full items-center justify-center rounded-sm border bg-background"
+        style={{ borderColor: a.color || "#111827", color: a.color || "#111827" }}
+      >
+        {a.checked && (
+          <svg viewBox="0 0 16 16" className="h-3/4 w-3/4">
+            <path
+              d="M3 8.5l3.2 3L13 4.5"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
+        )}
+      </div>
+    );
+  }
+  if (a.type === "measure") {
+    const x1 = a.dir === 1 ? 0 : 100;
+    const x2 = a.dir === 1 ? 100 : 0;
+    // distance in PDF points (assume page ≈ width px @ 1pt = width/pdfPw — for label we use box geometry × scale already)
+    const pxLen = Math.hypot(a.w * width, a.h * height);
+    // points per px ≈ 1 (since width is already in pdf points when fit); we treat width as points
+    const pdfPts = Math.hypot(a.w * width, a.h * height);
+    const value = pdfPts * (a.scale || 1);
+    const label = `${value.toFixed(a.precision ?? 2)} ${a.unit}`;
+    return (
+      <svg className="absolute inset-0 h-full w-full overflow-visible">
+        <line
+          x1={`${x1}%`}
+          y1="0"
+          x2={`${x2}%`}
+          y2="100%"
+          stroke={a.color}
+          strokeWidth={a.strokeWidth}
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+        {/* End ticks */}
+        <circle cx={x1 === 0 ? 0 : "100%"} cy={0} r={3} fill={a.color} />
+        <circle cx={x2 === 0 ? 0 : "100%"} cy={"100%" as any} r={3} fill={a.color} />
+        <foreignObject x="0" y="0" width="100%" height="100%" style={{ overflow: "visible" }}>
+          <div
+            className="absolute -translate-x-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums shadow-soft"
+            style={{
+              left: "50%",
+              top: "50%",
+              background: a.color,
+              color: "white",
+            }}
+          >
+            {label}
+          </div>
+        </foreignObject>
+      </svg>
+    );
   }
   if (a.type === "stamp") {
     return (

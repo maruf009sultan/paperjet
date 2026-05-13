@@ -12,6 +12,9 @@ import {
   ArrowUpRight,
   Link2,
   Stamp,
+  TextCursorInput,
+  CheckSquare,
+  Ruler,
 } from "lucide-react";
 import type { Tool } from "@/lib/types";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -30,6 +33,9 @@ const tools: { id: Tool; label: string; icon: React.ElementType; shortcut: strin
   { id: "image", label: "Image", icon: ImageIcon, shortcut: "I" },
   { id: "signature", label: "Sign", icon: Signature, shortcut: "S" },
   { id: "note", label: "Note", icon: MessageSquare, shortcut: "N" },
+  { id: "form-text", label: "Text Field", icon: TextCursorInput, shortcut: "F" },
+  { id: "form-check", label: "Checkbox", icon: CheckSquare, shortcut: "B" },
+  { id: "measure", label: "Measure", icon: Ruler, shortcut: "U" },
   { id: "pages", label: "Pages", icon: Layers, shortcut: "P" },
 ];
 

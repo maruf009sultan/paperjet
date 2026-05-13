@@ -9,7 +9,10 @@ export type AnnotationType =
   | "note"
   | "line"
   | "link"
-  | "stamp";
+  | "stamp"
+  | "form-text"
+  | "form-check"
+  | "measure";
 
 export interface BaseAnnotation {
   id: string;
@@ -96,6 +99,34 @@ export interface StampAnnotation extends BaseAnnotation {
   dateText?: string; // pre-rendered date string at insert-time
 }
 
+export interface FormTextAnnotation extends BaseAnnotation {
+  type: "form-text";
+  name: string; // PDF field name
+  defaultValue?: string;
+  placeholder?: string;
+  fontSize: number;
+  multiline?: boolean;
+  required?: boolean;
+}
+
+export interface FormCheckAnnotation extends BaseAnnotation {
+  type: "form-check";
+  name: string;
+  checked?: boolean;
+}
+
+export type MeasureUnit = "pt" | "in" | "cm" | "mm" | "px";
+
+export interface MeasureAnnotation extends BaseAnnotation {
+  type: "measure";
+  strokeWidth: number;
+  dir: 1 | -1;
+  unit: MeasureUnit;
+  // user-units per PDF point. 1 = raw points. For inches: 1/72.
+  scale: number;
+  precision?: number; // decimals
+}
+
 export type Annotation =
   | TextAnnotation
   | HighlightAnnotation
@@ -105,7 +136,10 @@ export type Annotation =
   | NoteAnnotation
   | LineAnnotation
   | LinkAnnotation
-  | StampAnnotation;
+  | StampAnnotation
+  | FormTextAnnotation
+  | FormCheckAnnotation
+  | MeasureAnnotation;
 
 export interface PageMeta {
   id: string;
@@ -138,4 +172,7 @@ export type Tool =
   | "line"
   | "link"
   | "stamp"
+  | "form-text"
+  | "form-check"
+  | "measure"
   | "pages";

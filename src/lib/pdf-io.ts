@@ -185,9 +185,66 @@ export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
       }
       page.node.set(PDFName.of("Annots"), existing);
     }
+
+    // Interactive AcroForm fields
+    const form = out.getForm();
+    const usedNames = new Set<string>();
+    for (const a of annots) {
+      if (a.type === "form-text") {
+        let name = a.name?.trim() || `field_${a.id}`;
+        let i = 2;
+        while (usedNames.has(name) || form.getFields().some((f) => f.getName() === name)) {
+          name = `${a.name || "field"}_${i++}`;
+        }
+        usedNames.add(name);
+        const tf = form.createTextField(name);
+        if (a.defaultValue) tf.setText(a.defaultValue);
+        if (a.multiline) tf.enableMultiline();
+        if (a.required) tf.enableRequired();
+        tf.setFontSize(a.fontSize || 12);
+        const x = a.x * pw;
+        const w = a.w * pw;
+        const h = a.h * ph;
+        const yBottom = ph - a.y * ph - h;
+        tf.addToPage(page, {
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          borderColor: rgb(...rgbTuple(a.color || "#3b82f6")),
+          borderWidth: 0.75,
+        });
+      } else if (a.type === "form-check") {
+        let name = a.name?.trim() || `check_${a.id}`;
+        let i = 2;
+        while (usedNames.has(name) || form.getFields().some((f) => f.getName() === name)) {
+          name = `${a.name || "check"}_${i++}`;
+        }
+        usedNames.add(name);
+        const cb = form.createCheckBox(name);
+        const x = a.x * pw;
+        const w = a.w * pw;
+        const h = a.h * ph;
+        const yBottom = ph - a.y * ph - h;
+        cb.addToPage(page, {
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          borderColor: rgb(...rgbTuple(a.color || "#111827")),
+          borderWidth: 0.75,
+        });
+        if (a.checked) cb.check();
+      }
+    }
   }
 
   return await out.save();
+}
+
+function rgbTuple(hex: string): [number, number, number] {
+  const c = hexToRgb(hex);
+  return [c.r, c.g, c.b];
 }
 
 async function drawAnnotation(
@@ -298,6 +355,60 @@ async function drawAnnotation(
       thickness: 0.75,
       color: rgb(c.r, c.g, c.b),
       opacity: opacity * 0.6,
+    });
+    return;
+  }
+  if (a.type === "form-text" || a.type === "form-check") {
+    // Rendered as interactive AcroForm widgets in exportPdf; nothing to draw here.
+    return;
+  }
+  if (a.type === "measure") {
+    const c = hexToRgb(a.color || "#0ea5e9");
+    const sx = a.dir === 1 ? x : x + w;
+    const sy = ph - yTop; // top
+    const ex = a.dir === 1 ? x + w : x;
+    const ey = ph - yTop - h; // bottom
+    page.drawLine({
+      start: { x: sx, y: sy },
+      end: { x: ex, y: ey },
+      thickness: a.strokeWidth,
+      color: rgb(c.r, c.g, c.b),
+      opacity,
+    });
+    // Perpendicular end caps
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    const px = -dy / len;
+    const py = dx / len;
+    const cap = Math.max(4, a.strokeWidth * 2);
+    page.drawLine({ start: { x: sx - px * cap, y: sy - py * cap }, end: { x: sx + px * cap, y: sy + py * cap }, thickness: a.strokeWidth, color: rgb(c.r, c.g, c.b), opacity });
+    page.drawLine({ start: { x: ex - px * cap, y: ey - py * cap }, end: { x: ex + px * cap, y: ey + py * cap }, thickness: a.strokeWidth, color: rgb(c.r, c.g, c.b), opacity });
+    // Label
+    const value = len * (a.scale || 1);
+    const label = `${value.toFixed(a.precision ?? 2)} ${a.unit}`;
+    const font = fonts.fontMap.Helvetica.bold;
+    const size = 9;
+    const labelW = font.widthOfTextAtSize(label, size);
+    const padX = 3;
+    const padY = 2;
+    const cx = (sx + ex) / 2;
+    const cy = (sy + ey) / 2;
+    page.drawRectangle({
+      x: cx - labelW / 2 - padX,
+      y: cy - size / 2 - padY,
+      width: labelW + padX * 2,
+      height: size + padY * 2,
+      color: rgb(c.r, c.g, c.b),
+      opacity,
+    });
+    page.drawText(label, {
+      x: cx - labelW / 2,
+      y: cy - size / 2 + 1,
+      size,
+      font,
+      color: rgb(1, 1, 1),
+      opacity,
     });
     return;
   }
