@@ -11,17 +11,23 @@ import {
   ChevronDown,
   Search,
   PanelRight,
+  Heading,
+  Droplets,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
 import { exportPdf, downloadBytes } from "@/lib/pdf-io";
 import { toast } from "sonner";
+import { HeaderFooterDialog } from "./HeaderFooterDialog";
+import { WatermarkDialog } from "./WatermarkDialog";
 
 export function Topbar() {
   const { doc, history, zoom, currentPage, pageRefs } = useEditor();
   const { undo, redo, reset, setZoom, setPage } = useEditorActions();
   const [exporting, setExporting] = useState(false);
   const [pageInput, setPageInput] = useState("");
+  const [hfOpen, setHfOpen] = useState(false);
+  const [wmOpen, setWmOpen] = useState(false);
 
   const pageCount = doc?.pages.length ?? 0;
 
@@ -122,6 +128,12 @@ export function Topbar() {
         <ToolbarBtn onClick={openFind} title="Find (⌘F)">
           <Search className="h-4 w-4" />
         </ToolbarBtn>
+        <ToolbarBtn onClick={() => setHfOpen(true)} title="Header / Footer / Bates">
+          <Heading className="h-4 w-4" />
+        </ToolbarBtn>
+        <ToolbarBtn onClick={() => setWmOpen(true)} title="Watermark">
+          <Droplets className="h-4 w-4" />
+        </ToolbarBtn>
         <ToolbarBtn onClick={togglePanel} title="Notes & outline">
           <PanelRight className="h-4 w-4" />
         </ToolbarBtn>
@@ -151,6 +163,8 @@ export function Topbar() {
           Download
         </button>
       </div>
+      <HeaderFooterDialog open={hfOpen} onOpenChange={setHfOpen} />
+      <WatermarkDialog open={wmOpen} onOpenChange={setWmOpen} />
     </header>
   );
 }
