@@ -289,6 +289,17 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
           fontSize: 12,
           color: "#111827",
         });
+      } else if (tool === "redact") {
+        add({
+          id: uid(),
+          type: "redact",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w,
+          h,
+          color: "#000000",
+        });
       }
     }
     setDrag(null);
@@ -695,6 +706,16 @@ function Inner({
             </div>
           )}
         </div>
+      </div>
+    );
+  }
+  if (a.type === "redact") {
+    return (
+      <div
+        className="flex h-full w-full items-center justify-center bg-black text-white"
+        style={{ fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}
+      >
+        {a.label}
       </div>
     );
   }
