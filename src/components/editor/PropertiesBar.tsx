@@ -12,6 +12,8 @@ import {
   ArrowRight,
   Link2,
   Calendar,
+  TextCursorInput,
+  Ruler,
 } from "lucide-react";
 import { uid } from "@/lib/editor-store";
 import type { Annotation } from "@/lib/types";
@@ -38,16 +40,20 @@ export function PropertiesBar() {
   if (tool === "pages") return null;
 
   const showStroke =
-    ["draw", "rect", "ellipse", "line"].includes(tool) ||
+    ["draw", "rect", "ellipse", "line", "measure"].includes(tool) ||
     sel?.type === "draw" ||
     sel?.type === "rect" ||
     sel?.type === "ellipse" ||
-    sel?.type === "line";
+    sel?.type === "line" ||
+    sel?.type === "measure";
   const showFont = tool === "text" || sel?.type === "text";
   const showOpacity = !!sel;
   const showArrow = sel?.type === "line";
   const showLink = sel?.type === "link";
   const showStamp = tool === "stamp" || sel?.type === "stamp";
+  const showFormText = sel?.type === "form-text";
+  const showFormCheck = sel?.type === "form-check";
+  const showMeasure = sel?.type === "measure";
 
   return (
     <div className="absolute left-1/2 top-4 z-20 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border bg-surface/95 px-2.5 py-2 shadow-floating backdrop-blur">
@@ -253,6 +259,127 @@ export function PropertiesBar() {
                 </button>
               </>
             )}
+          </div>
+        </>
+      )}
+
+      {showFormText && sel && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <TextCursorInput className="h-3.5 w-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              value={(sel as any).name}
+              onChange={(e) => update(sel.id, { name: e.target.value } as any)}
+              placeholder="Field name"
+              className="w-32 rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+            />
+            <input
+              type="text"
+              value={(sel as any).defaultValue || ""}
+              onChange={(e) => update(sel.id, { defaultValue: e.target.value } as any)}
+              placeholder="Default value"
+              className="w-40 rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+            />
+            <input
+              type="number"
+              min={8}
+              max={48}
+              value={(sel as any).fontSize || 12}
+              onChange={(e) => update(sel.id, { fontSize: Number(e.target.value) } as any)}
+              className="w-14 rounded-md border border-border bg-background px-2 py-1 text-xs"
+              title="Font size"
+            />
+            <button
+              onClick={() => update(sel.id, { multiline: !(sel as any).multiline } as any)}
+              className={`h-7 rounded-md px-2 text-xs font-medium ${
+                (sel as any).multiline ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+              title="Multiline"
+            >
+              Multi
+            </button>
+            <button
+              onClick={() => update(sel.id, { required: !(sel as any).required } as any)}
+              className={`h-7 rounded-md px-2 text-xs font-medium ${
+                (sel as any).required ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+              title="Required"
+            >
+              Req
+            </button>
+          </div>
+        </>
+      )}
+
+      {showFormCheck && sel && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <input
+              type="text"
+              value={(sel as any).name}
+              onChange={(e) => update(sel.id, { name: e.target.value } as any)}
+              placeholder="Field name"
+              className="w-32 rounded-md border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+            />
+            <button
+              onClick={() => update(sel.id, { checked: !(sel as any).checked } as any)}
+              className={`h-7 rounded-md px-2 text-xs font-medium ${
+                (sel as any).checked ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              Default checked
+            </button>
+          </div>
+        </>
+      )}
+
+      {showMeasure && sel && sel.type === "measure" && (
+        <>
+          <div className="mx-1 h-6 w-px bg-border" />
+          <div className="flex items-center gap-2 px-1">
+            <Ruler className="h-3.5 w-3.5 text-muted-foreground" />
+            <select
+              value={sel.unit}
+              onChange={(e) => {
+                const unit = e.target.value as any;
+                const presets: Record<string, number> = {
+                  pt: 1,
+                  in: 1 / 72,
+                  cm: 2.54 / 72,
+                  mm: 25.4 / 72,
+                  px: 96 / 72,
+                };
+                update(sel.id, { unit, scale: presets[unit] } as any);
+              }}
+              className="h-7 rounded-md border border-border bg-background px-1 text-xs"
+            >
+              <option value="in">inches</option>
+              <option value="cm">cm</option>
+              <option value="mm">mm</option>
+              <option value="pt">points</option>
+              <option value="px">pixels</option>
+            </select>
+            <span className="text-[11px] text-muted-foreground">scale</span>
+            <input
+              type="number"
+              step="0.001"
+              value={sel.scale}
+              onChange={(e) => update(sel.id, { scale: Number(e.target.value) } as any)}
+              className="w-20 rounded-md border border-border bg-background px-2 py-1 text-xs"
+              title="User units per PDF point"
+            />
+            <input
+              type="number"
+              min={0}
+              max={4}
+              value={sel.precision ?? 2}
+              onChange={(e) => update(sel.id, { precision: Number(e.target.value) } as any)}
+              className="w-12 rounded-md border border-border bg-background px-2 py-1 text-xs"
+              title="Decimals"
+            />
           </div>
         </>
       )}
