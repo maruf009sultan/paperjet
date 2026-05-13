@@ -709,6 +709,16 @@ function Inner({
       </div>
     );
   }
+  if (a.type === "redact") {
+    return (
+      <div
+        className="flex h-full w-full items-center justify-center bg-black text-white"
+        style={{ fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase" }}
+      >
+        {a.label}
+      </div>
+    );
+  }
   if (a.type === "line") {
     const x1 = a.dir === 1 ? 0 : 100;
     const x2 = a.dir === 1 ? 100 : 0;
