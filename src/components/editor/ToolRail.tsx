@@ -15,6 +15,7 @@ import {
   TextCursorInput,
   CheckSquare,
   Ruler,
+  SquareDashedBottom,
 } from "lucide-react";
 import type { Tool } from "@/lib/types";
 import { useEditor, useEditorActions } from "@/lib/editor-store";
@@ -36,6 +37,7 @@ const tools: { id: Tool; label: string; icon: React.ElementType; shortcut: strin
   { id: "form-text", label: "Text Field", icon: TextCursorInput, shortcut: "F" },
   { id: "form-check", label: "Checkbox", icon: CheckSquare, shortcut: "B" },
   { id: "measure", label: "Measure", icon: Ruler, shortcut: "U" },
+  { id: "redact", label: "Redact", icon: SquareDashedBottom, shortcut: "X" },
   { id: "pages", label: "Pages", icon: Layers, shortcut: "P" },
 ];
 
