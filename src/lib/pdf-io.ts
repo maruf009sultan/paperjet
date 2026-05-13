@@ -185,9 +185,66 @@ export async function exportPdf(doc: PdfDoc): Promise<Uint8Array> {
       }
       page.node.set(PDFName.of("Annots"), existing);
     }
+
+    // Interactive AcroForm fields
+    const form = out.getForm();
+    const usedNames = new Set<string>();
+    for (const a of annots) {
+      if (a.type === "form-text") {
+        let name = a.name?.trim() || `field_${a.id}`;
+        let i = 2;
+        while (usedNames.has(name) || form.getFields().some((f) => f.getName() === name)) {
+          name = `${a.name || "field"}_${i++}`;
+        }
+        usedNames.add(name);
+        const tf = form.createTextField(name);
+        if (a.defaultValue) tf.setText(a.defaultValue);
+        if (a.multiline) tf.enableMultiline();
+        if (a.required) tf.enableRequired();
+        tf.setFontSize(a.fontSize || 12);
+        const x = a.x * pw;
+        const w = a.w * pw;
+        const h = a.h * ph;
+        const yBottom = ph - a.y * ph - h;
+        tf.addToPage(page, {
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          borderColor: rgb(...rgbTuple(a.color || "#3b82f6")),
+          borderWidth: 0.75,
+        });
+      } else if (a.type === "form-check") {
+        let name = a.name?.trim() || `check_${a.id}`;
+        let i = 2;
+        while (usedNames.has(name) || form.getFields().some((f) => f.getName() === name)) {
+          name = `${a.name || "check"}_${i++}`;
+        }
+        usedNames.add(name);
+        const cb = form.createCheckBox(name);
+        const x = a.x * pw;
+        const w = a.w * pw;
+        const h = a.h * ph;
+        const yBottom = ph - a.y * ph - h;
+        cb.addToPage(page, {
+          x,
+          y: yBottom,
+          width: w,
+          height: h,
+          borderColor: rgb(...rgbTuple(a.color || "#111827")),
+          borderWidth: 0.75,
+        });
+        if (a.checked) cb.check();
+      }
+    }
   }
 
   return await out.save();
+}
+
+function rgbTuple(hex: string): [number, number, number] {
+  const c = hexToRgb(hex);
+  return [c.r, c.g, c.b];
 }
 
 async function drawAnnotation(
