@@ -94,6 +94,24 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
       add(ann);
       return;
     }
+    if (tool === "form-check") {
+      const w = 0.025;
+      const h = (w * width) / height; // square in screen px
+      const idx = (doc?.annotations.filter((a) => a.type === "form-check").length || 0) + 1;
+      add({
+        id: uid(),
+        type: "form-check",
+        pageIndex,
+        x: Math.max(0, Math.min(1 - w, p.x - w / 2)),
+        y: Math.max(0, Math.min(1 - h, p.y - h / 2)),
+        w,
+        h,
+        name: `check_${idx}`,
+        checked: false,
+        color: "#111827",
+      });
+      return;
+    }
     if (tool === "image" || tool === "signature") {
       const input = document.createElement("input");
       input.type = "file";
@@ -236,6 +254,40 @@ export function AnnotationLayer({ pageIndex, width, height }: Props) {
           strokeWidth,
           arrow: false,
           dir,
+        });
+      } else if (tool === "measure") {
+        const dx = drag.curX - drag.startX;
+        const dy = drag.curY - drag.startY;
+        const dir: 1 | -1 = dx * dy >= 0 ? 1 : -1;
+        add({
+          id: uid(),
+          type: "measure",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w,
+          h,
+          color: color || "#0ea5e9",
+          strokeWidth,
+          dir,
+          unit: "in",
+          scale: 1 / 72,
+          precision: 2,
+        });
+      } else if (tool === "form-text") {
+        const idx = (doc?.annotations.filter((a) => a.type === "form-text").length || 0) + 1;
+        add({
+          id: uid(),
+          type: "form-text",
+          pageIndex,
+          x: minX,
+          y: minY,
+          w: Math.max(0.05, w),
+          h: Math.max(0.025, h),
+          name: `field_${idx}`,
+          defaultValue: "",
+          fontSize: 12,
+          color: "#111827",
         });
       }
     }
