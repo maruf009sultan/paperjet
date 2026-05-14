@@ -58,8 +58,10 @@ export default function Tools() {
               Every PDF tool, <span className="text-gradient">in one place</span>.
             </h1>
             <p className="mt-4 text-lg text-muted-foreground">
-              {TOOLS.length} tools to compress, convert, organize, sign and edit PDFs —
-              all running 100% inside your browser.
+              {TOOLS.length} free online PDF tools to <strong>merge</strong>, <strong>split</strong>,
+              <strong> compress</strong>, <strong>convert</strong>, <strong>edit</strong>,
+              <strong> sign</strong>, <strong>protect</strong> and <strong>OCR</strong> PDFs —
+              all running 100% inside your browser. No uploads, no signup, no watermarks.
             </p>
           </div>
 
