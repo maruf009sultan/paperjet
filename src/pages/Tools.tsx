@@ -3,11 +3,40 @@ import { motion } from "framer-motion";
 import { Logo } from "@/components/Logo";
 import { CATEGORY_LABELS, TOOLS, toolsByCategory } from "@/lib/tools-registry";
 import { ArrowRight } from "lucide-react";
+import { Seo } from "@/components/seo/Seo";
 
 export default function Tools() {
   const map = toolsByCategory();
+  const itemListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Paperjet PDF tools",
+    numberOfItems: TOOLS.length,
+    itemListElement: TOOLS.map((t, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `/t/${t.slug}`,
+      name: t.name,
+    })),
+  };
   return (
     <div className="min-h-screen bg-gradient-hero">
+      <Seo
+        title={`All PDF Tools — ${TOOLS.length} Free Online PDF Tools | Paperjet`}
+        description={`Browse ${TOOLS.length} free online PDF tools to compress, convert, merge, split, edit, sign, protect and OCR PDFs — 100% in your browser. No signup, no upload.`}
+        path="/tools"
+        keywords={[
+          "pdf tools",
+          "free pdf tools",
+          "online pdf tools",
+          "pdf editor",
+          "pdf converter",
+          "merge pdf",
+          "split pdf",
+          "compress pdf",
+        ]}
+        jsonLd={itemListJsonLd}
+      />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-gradient-mesh opacity-80"
@@ -29,8 +58,10 @@ export default function Tools() {
               Every PDF tool, <span className="text-gradient">in one place</span>.
             </h1>
             <p className="mt-4 text-lg text-muted-foreground">
-              {TOOLS.length} tools to compress, convert, organize, sign and edit PDFs —
-              all running 100% inside your browser.
+              {TOOLS.length} free online PDF tools to <strong>merge</strong>, <strong>split</strong>,
+              <strong> compress</strong>, <strong>convert</strong>, <strong>edit</strong>,
+              <strong> sign</strong>, <strong>protect</strong> and <strong>OCR</strong> PDFs —
+              all running 100% inside your browser. No uploads, no signup, no watermarks.
             </p>
           </div>
 

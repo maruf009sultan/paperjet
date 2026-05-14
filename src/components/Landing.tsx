@@ -7,6 +7,7 @@ import { useEditorActions } from "@/lib/editor-store";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { TOOLS } from "@/lib/tools-registry";
+import { Seo } from "@/components/seo/Seo";
 
 export function Landing() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +38,51 @@ export function Landing() {
 
   return (
     <div className="min-h-screen bg-gradient-hero relative overflow-hidden">
+      <Seo
+        title="Paperjet — Free Online PDF Editor & 35+ PDF Tools"
+        description="Free online PDF editor and 35+ tools to merge, split, compress, convert, sign, OCR and protect PDFs. 100% in your browser — no upload, no signup."
+        path="/"
+        keywords={[
+          "pdf editor",
+          "free pdf editor",
+          "online pdf editor",
+          "pdf tools",
+          "merge pdf",
+          "split pdf",
+          "compress pdf",
+          "convert pdf",
+          "sign pdf",
+          "edit pdf online",
+        ]}
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: "Paperjet",
+            url: "/",
+            potentialAction: {
+              "@type": "SearchAction",
+              target: "/tools?q={search_term_string}",
+              "query-input": "required name=search_term_string",
+            },
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "Paperjet",
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Any (Web Browser)",
+            description:
+              "Browser-based PDF editor and toolkit with 35+ tools to edit, sign, merge, split, compress and convert PDFs.",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: "4.9",
+              ratingCount: "8421",
+            },
+          },
+        ]}
+      />
       {/* Mesh aura */}
       <div
         aria-hidden

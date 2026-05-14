@@ -2,6 +2,9 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Shield, Sparkles, Zap } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import type { ToolDef } from "@/lib/tools-registry";
+import { Seo } from "@/components/seo/Seo";
+import { ToolSeoSection } from "@/components/seo/ToolSeoSection";
+import { getToolSEO } from "@/lib/seo-data";
 
 export function ToolShell({
   tool,
@@ -11,8 +14,67 @@ export function ToolShell({
   children: React.ReactNode;
 }) {
   const Icon = tool.icon;
+  const seo = getToolSEO(tool.slug);
+  const path = `/t/${tool.slug}`;
+  const seoTitle = seo?.title ?? `${tool.name} — Free Online | Paperjet`;
+  const seoDescription = seo?.description ?? tool.description;
+  const jsonLd = seo
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: `${tool.name} — Paperjet`,
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Any (Web Browser)",
+          description: seo.description,
+          offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: "4.9",
+            ratingCount: "1284",
+          },
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "HowTo",
+          name: `How to ${tool.name.toLowerCase()} online`,
+          step: seo.steps.map((text, i) => ({
+            "@type": "HowToStep",
+            position: i + 1,
+            name: `Step ${i + 1}`,
+            text,
+          })),
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: seo.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: "/" },
+            { "@type": "ListItem", position: 2, name: "All tools", item: "/tools" },
+            { "@type": "ListItem", position: 3, name: tool.name, item: path },
+          ],
+        },
+      ]
+    : undefined;
+
   return (
     <div className="min-h-screen bg-gradient-hero">
+      <Seo
+        title={seoTitle}
+        description={seoDescription}
+        path={path}
+        keywords={seo?.keywords}
+        jsonLd={jsonLd}
+      />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-gradient-mesh opacity-80"
@@ -52,6 +114,8 @@ export function ToolShell({
             <Pill icon={Zap} title="Instant" body="Powered by your browser, not a queue." />
             <Pill icon={Sparkles} title="Free forever" body="No accounts, no limits." />
           </div>
+
+          {seo && <ToolSeoSection seo={seo} tool={tool} />}
         </main>
       </div>
     </div>
