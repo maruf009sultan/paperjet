@@ -110,6 +110,16 @@ export default function Tools() {
             ))}
           </div>
         </main>
+        <footer className="border-t border-border/60 py-8 text-xs text-muted-foreground">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-6 md:flex-row">
+            <div>© Paperjet — Browser-native PDF toolkit.</div>
+            <nav className="flex gap-5">
+              <Link to="/faq" className="hover:text-foreground">FAQ</Link>
+              <Link to="/about" className="hover:text-foreground">About</Link>
+              <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+            </nav>
+          </div>
+        </footer>
       </div>
     </div>
   );
