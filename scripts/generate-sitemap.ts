@@ -17,6 +17,9 @@ interface SitemapEntry {
 const entries: SitemapEntry[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/tools", changefreq: "weekly", priority: "0.9" },
+  { path: "/faq", changefreq: "monthly", priority: "0.6" },
+  { path: "/about", changefreq: "monthly", priority: "0.5" },
+  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
   ...TOOLS.map<SitemapEntry>((t) => ({
     path: `/t/${t.slug}`,
     changefreq: "monthly",
