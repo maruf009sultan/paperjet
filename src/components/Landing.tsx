@@ -340,8 +340,16 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-border/60 py-8 text-center text-xs text-muted-foreground">
-        Paperjet — crafted for people who care about their documents.
+      <footer className="relative z-10 border-t border-border/60 py-10 text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 md:flex-row">
+          <div>Paperjet — crafted for people who care about their documents.</div>
+          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <Link to="/tools" className="hover:text-foreground">All tools</Link>
+            <Link to="/faq" className="hover:text-foreground">FAQ</Link>
+            <Link to="/about" className="hover:text-foreground">About</Link>
+            <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+          </nav>
+        </div>
       </footer>
 
       <input
